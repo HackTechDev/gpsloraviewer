@@ -10,3 +10,6 @@ gps_viewer/tracks/gps/GPS*.txt
 
 # Cartes HTML générées par gps_map.py
 *_map.html
+
+# Build de la version C++ / Qt
+gps_viewer_qt/build/
