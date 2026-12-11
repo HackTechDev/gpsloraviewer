@@ -342,6 +342,20 @@ Les préférences sont persistées dans `~/.config/gps_viewer/settings.json`.
 - Curseur synchronisé entre la carte et les graphiques au survol
 - Panneau d'informations résumant les statistiques du parcours
 
+## Version C++ / Qt 6 (`gps_viewer_qt/`)
+
+Portage natif de l'application de bureau, avec les mêmes fonctions, menus et raccourcis que la version Python (hors visualisation HTML `gps_map.py` et script en ligne de commande `lora_receiver.py`, qui restent en Python).
+
+- **Compilation / lancement** : `./buildGPSLoRaQt.sh` (options `--test`, `--debug`, `--clean`) puis `./runGPSLoRaQt.sh [parcours.json | trace.txt]`
+- **Dépendances réduites** : Qt 6 (Core, Gui, Widgets, Network, Concurrent) ; pas de Python, de matplotlib, de pyserial, de Qt SerialPort ni de Qt Charts
+- **Données partagées** avec la version Python : `~/.config/gps_viewer/`, cache `~/.cache/gps_viewer/tiles/` (même arborescence) et parcours JSON au même format
+- **Rendu** : carte, graphiques et vue 3D dessinés avec QPainter (projection orthographique pour la 3D)
+- **Courbes de niveau** : altitudes lues dans les *Terrain Tiles* AWS (format Terrarium) au lieu du module `srtm`, sans installation
+- **Port série LoRa** : accès direct via termios (Linux) ; mêmes messages d'aide en cas d'erreur d'ouverture
+- **Tests unitaires** QtTest reprenant l'essentiel des cas de `tests/` (parseur NMEA, `GpsData`, lignes RSSI, aide port série)
+
+Différences de comportement : voir [gps_viewer_qt/README.md](gps_viewer_qt/README.md).
+
 ## Système d'acquisition Arduino (`gps_lora_logger/`)
 
 ### Émetteur terrain (`gps_lora_logger.ino`)

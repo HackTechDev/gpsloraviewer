@@ -58,9 +58,21 @@ python3 gps_viewer/gps_viewer.py
 python3 gps_viewer/gps_viewer.py mon_parcours.json
 ```
 
+### Version C++ / Qt
+
+L'application existe aussi en version native C++ / Qt 6 (`gps_viewer_qt/`), aux fonctions et à l'interface identiques. Elle ne nécessite pas Python : il faut seulement la compiler une fois (CMake, compilateur C++17, Qt 6).
+
+```bash
+./buildGPSLoRaQt.sh                  # compilation (à refaire après une mise à jour du code)
+./runGPSLoRaQt.sh                    # lancement
+./runGPSLoRaQt.sh mon_parcours.json  # avec un parcours ou une trace NMEA
+```
+
+Les deux versions partagent les préférences, la liste des fichiers récents, le cache de tuiles et les parcours : on peut passer de l'une à l'autre sans rien convertir. Les quelques différences (source des altitudes des courbes de niveau, rendu de la vue 3D) sont décrites dans [gps_viewer_qt/README.md](gps_viewer_qt/README.md).
+
 Au démarrage sans argument, l'application rouvre automatiquement le **dernier parcours utilisé**.
 
-Un écran de démarrage s'affiche brièvement pendant le chargement. Pour personnaliser le logo, placez un fichier `logo.png` (carré, idéalement 96 × 96 px ou plus) dans le dossier `gps_viewer/`.
+Un écran de démarrage s'affiche brièvement pendant le chargement. Pour personnaliser le logo, placez un fichier `logo.png` (carré, idéalement 96 × 96 px ou plus) dans le dossier `gps_viewer/` (utilisé par les deux versions).
 
 ---
 
@@ -552,9 +564,15 @@ gpsloraviewer/
 │       ├── gps/           # Traces NMEA brutes
 │       ├── images/        # Photos annotées et leurs miniatures
 │       └── *.json         # Fichiers de parcours
+├── gps_viewer_qt/         # Même application en C++ / Qt 6
+│   ├── src/               # Sources C++
+│   ├── tests/             # Tests unitaires QtTest
+│   └── build/             # Répertoire de compilation (non versionné)
 ├── gps_lora_logger/       # Firmware Arduino émetteur terrain + récepteur base
 │   └── rf95_server/       # Firmware Arduino récepteur base LoRa
-├── runGPSLoRa.sh          # Lanceur de l'application (racine du projet)
+├── runGPSLoRa.sh          # Lanceur de l'application Python (racine du projet)
+├── buildGPSLoRaQt.sh      # Compilation de l'application C++ / Qt
+├── runGPSLoRaQt.sh        # Lanceur de l'application C++ / Qt
 ├── runLoRaReceiver.sh     # Lanceur du récepteur LoRa en ligne de commande
 └── requirements.txt       # Dépendances Python
 ```
@@ -609,7 +627,7 @@ Si la connexion échoue avec `[Errno 13] … Permission non accordée: '/dev/tty
    sudo usermod -aG dialout $USER
    ```
 2. **Fermez puis rouvrez votre session** (ou redémarrez) : l'appartenance au groupe n'est prise en compte qu'à la connexion. `id -Gn` doit alors lister `dialout`.
-3. Pour tester sans fermer la session : `sg dialout -c ./runGPSLoRa.sh`.
+3. Pour tester sans fermer la session : `sg dialout -c ./runGPSLoRa.sh` (version C++ : `sg dialout -c ./runGPSLoRaQt.sh`).
 
 Le message d'erreur de l'application indique directement la marche à suivre : il nomme le groupe réel du port et précise, si vous êtes déjà membre du groupe, qu'il ne reste qu'à rouvrir la session. Il guide aussi pour un port **déjà utilisé** (moniteur série de l'IDE Arduino, `lora_receiver.py` lancé en parallèle…) ou **introuvable** (Arduino débranché, câble USB d'alimentation seule).
 

@@ -22,6 +22,15 @@ Ou, si vous n'avez pas le script de lancement :
 python3 gps_viewer/gps_viewer.py
 ```
 
+Pour utiliser la **version C++ / Qt** (même interface, sans Python), compilez-la une fois puis lancez-la :
+
+```bash
+./buildGPSLoRaQt.sh
+./runGPSLoRaQt.sh
+```
+
+La suite du didacticiel s'applique aux deux versions.
+
 Un **écran de démarrage** s'affiche brièvement, puis la fenêtre principale apparaît.
 Si c'est la première ouverture, la carte est vide et les graphiques sont grisés.
 

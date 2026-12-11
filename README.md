@@ -1,6 +1,11 @@
 # GPS LoRa
 
-Système complet de suivi GPS : acquisition sur le terrain via Arduino, transmission LoRa en temps réel, et visualisation desktop PyQt5.
+Système complet de suivi GPS : acquisition sur le terrain via Arduino, transmission LoRa en temps réel, et visualisation desktop.
+
+L'application de visualisation existe en deux versions aux fonctions identiques, qui partagent la configuration, le cache de tuiles et les parcours :
+
+- **Python / PyQt5** (`gps_viewer/`) : version d'origine, lancée par `./runGPSLoRa.sh` ;
+- **C++ / Qt 6** (`gps_viewer_qt/`) : portage natif, compilé par `./buildGPSLoRaQt.sh` et lancé par `./runGPSLoRaQt.sh`.
 
 ## Architecture du projet
 
@@ -29,6 +34,12 @@ gpsloraviewer/
 │       ├── gps/                   #     Traces NMEA brutes (GPS00.txt… LORA_*.txt)
 │       ├── images/                #     Photos annotées + miniatures
 │       └── *.json                 #     Fichiers de parcours
+├── gps_viewer_qt/                 # Application desktop C++ / Qt 6 (mêmes fonctions)
+│   ├── CMakeLists.txt             #   Configuration de compilation (CMake)
+│   ├── README.md                  #   Compilation, organisation du code, différences avec Python
+│   ├── src/                       #   Sources C++ (un module par fichier Python équivalent)
+│   ├── tests/                     #   Tests unitaires QtTest
+│   └── build/                     #   Répertoire de compilation (non versionné)
 ├── gps_lora_logger/               # Firmware Arduino
 │   ├── gps_lora_logger.ino        #   Émetteur terrain (SD + LoRa TX)
 │   ├── rf95_server/
@@ -37,7 +48,9 @@ gpsloraviewer/
 │       └── Grove_LoRa_Radio/      #   Bibliothèque RadioHead patchée (AVR fix)
 ├── exemples/                      # Exemples de sketches Arduino
 ├── tests/                         # Suite pytest (parseur NMEA, géométrie, formatage, aide port série)
-├── runGPSLoRa.sh                  # Lanceur de l'application (utilise .venv/ s'il existe)
+├── runGPSLoRa.sh                  # Lanceur de l'application Python (utilise .venv/ s'il existe)
+├── buildGPSLoRaQt.sh              # Compilation de l'application C++ / Qt
+├── runGPSLoRaQt.sh                # Lanceur de l'application C++ / Qt
 ├── runLoRaReceiver.sh             # Lanceur du récepteur LoRa en ligne de commande
 ├── requirements.txt               # Dépendances Python
 ├── requirements-dev.txt           # + pytest, pour lancer les tests
@@ -50,7 +63,7 @@ gpsloraviewer/
 
 ## Démarrage rapide
 
-### Lancer l'application
+### Lancer l'application (version Python)
 
 ```bash
 ./runGPSLoRa.sh
@@ -72,6 +85,21 @@ python3 -m venv .venv
 pip install -r requirements.txt
 ```
 
+### Version C++ / Qt
+
+Dépendances : CMake, un compilateur C++17 et Qt 6 (`sudo apt install cmake ninja-build qt6-base-dev` sous Debian/Ubuntu). Ni Python, ni Qt SerialPort, ni Qt Charts ne sont nécessaires.
+
+```bash
+./buildGPSLoRaQt.sh                  # compile (Release) dans gps_viewer_qt/build/
+./buildGPSLoRaQt.sh --test           # compile puis lance les tests unitaires
+./buildGPSLoRaQt.sh --clean --debug  # recompile tout en mode Debug
+
+./runGPSLoRaQt.sh                    # lance l'application (compile si l'exécutable est absent)
+./runGPSLoRaQt.sh session.json       # avec un parcours JSON ou une trace NMEA
+```
+
+Détails (organisation du code, différences avec la version Python) : [gps_viewer_qt/README.md](gps_viewer_qt/README.md).
+
 ### Tests
 
 Suite `pytest` sur les parties testables sans interface (parseur NMEA,
@@ -82,6 +110,8 @@ série) :
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest tests/
 ```
+
+L'essentiel de ces cas est repris en C++ (QtTest) : `./buildGPSLoRaQt.sh --test`.
 
 ---
 
@@ -162,15 +192,17 @@ Sous Linux, les ports série USB appartiennent au groupe `dialout` (Debian/Ubunt
 sudo usermod -aG dialout $USER
 ```
 
-puis **fermez et rouvrez votre session** (ou redémarrez) : le nouveau groupe n'est pris en compte qu'à la connexion. Vérifiez avec `id -Gn` que `dialout` apparaît. Pour tester sans fermer la session : `sg dialout -c ./runGPSLoRa.sh` (ou `./runLoRaReceiver.sh`).
+puis **fermez et rouvrez votre session** (ou redémarrez) : le nouveau groupe n'est pris en compte qu'à la connexion. Vérifiez avec `id -Gn` que `dialout` apparaît. Pour tester sans fermer la session : `sg dialout -c ./runGPSLoRa.sh` (ou `./runGPSLoRaQt.sh`, `./runLoRaReceiver.sh`).
 
 > Évitez `sudo chmod 666 /dev/ttyUSB0` (perdu à chaque rebranchement) et le lancement de l'application avec `sudo` (configuration et cache créés au nom de root).
 
-L'application et `lora_receiver.py` détectent cette erreur et affichent ces instructions, adaptées au groupe réel du port et au fait que le compte soit déjà membre du groupe ou non. Ils guident aussi pour un port occupé par un autre programme (moniteur série de l'IDE Arduino…) ou absent.
+Les deux versions de l'application et `lora_receiver.py` détectent cette erreur et affichent ces instructions, adaptées au groupe réel du port et au fait que le compte soit déjà membre du groupe ou non. Ils guident aussi pour un port occupé par un autre programme (moniteur série de l'IDE Arduino…) ou absent.
 
 ---
 
-## Application desktop (`gps_viewer/`)
+## Application desktop (`gps_viewer/` et `gps_viewer_qt/`)
+
+Les fonctions ci-dessous sont communes aux versions Python et C++ / Qt.
 
 ### Carte interactive
 
@@ -244,9 +276,13 @@ dehors de `$HOME` reste enregistré en absolu.
 |---------|---------|
 | `~/.config/gps_viewer/last_track.txt` | Dernier fichier JSON ouvert |
 | `~/.config/gps_viewer/recent_tracks.json` | 10 derniers fichiers JSON |
+| `~/.config/gps_viewer/settings.json` | Préférences |
+| `~/.config/gps_viewer/layout.json` | Mise en page (si « mémoriser la mise en page » est coché) |
 | `~/.cache/gps_viewer/tiles/` | Cache persistant des tuiles |
 
-### Visualisation HTML
+Ces fichiers sont communs aux deux versions de l'application.
+
+### Visualisation HTML (version Python uniquement)
 
 ```bash
 python3 gps_viewer/gps_map.py gps_viewer/tracks/gps/GPS02.txt
