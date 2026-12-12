@@ -1,7 +1,7 @@
 # Arduino — installation de l'IDE et réglages du firmware
 
-Installation de l'IDE Arduino sous Linux, carte et câblage de l'émetteur, et
-paramètres modifiables des firmwares de `arduino/`. Les bibliothèques et le
+Installation de l'IDE Arduino sous Linux, cartes et câblage de l'émetteur et
+du récepteur, et paramètres modifiables des firmwares de `arduino/`. Les bibliothèques et le
 câblage général sont décrits dans le
 [README](README.md#système-dacquisition-arduino-arduino).
 
@@ -80,7 +80,8 @@ L'avertissement `zenity` / `GLib-WARNING` affiché au lancement est sans gravit�
    Ne pas installer la bibliothèque Grove LoRa proposée : elle ne compile pas sur
    Uno/Nano.
 4. Ouvrir `emetteur_gps_lora.ino` ou `recepteur_lora_usb.ino`, choisir la carte
-   (**Arduino Uno** pour la Lotus, voir ci-dessous) et le port, puis **Vérifier** (✓) et **Téléverser** (→).
+   (voir ci-dessous : Lotus pour l'émetteur, Seeeduino v3.0 pour le récepteur) et
+   le port, puis **Vérifier** (✓) et **Téléverser** (→).
 
 Si le port série est refusé, ajouter le compte au groupe `dialout`, puis rouvrir la
 session :
@@ -141,6 +142,49 @@ La Lotus fonctionne en **5 V** :
 Brancher l'antenne LoRa **avant** la mise sous tension : émettre sans antenne
 peut endommager le module.
 
+## Carte du récepteur : Seeeduino v3.0
+
+Le récepteur utilise une [Seeeduino v3.0](https://wiki.seeedstudio.com/Seeeduino_v3.0/)
+(Seeed Studio) : ATmega328 à 16 MHz, 32 Ko de mémoire programme, 2 Ko de RAM,
+convertisseur USB FTDI FT232R. Le firmware fonctionne sans modification, mais la
+carte se règle et se câble autrement que la Lotus.
+
+### Interrupteurs de la carte
+
+| Interrupteur | Position | Raison |
+|--------------|----------|--------|
+| `3V3_VCC_5V` | **5V** | tension normale pour un ATmega328 à 16 MHz |
+| `M_RST_AUTO` | **AUTO** | l'IDE peut redémarrer la carte pour téléverser |
+
+### Réglages de l'IDE
+
+- **Carte** : Arduino AVR Boards → **Arduino Duemilanove or Diecimila**, et non
+  Arduino Uno : le programme de démarrage (bootloader) communique à 57600 bauds
+  au lieu de 115200.
+- **Processeur** : **ATmega328P**.
+- **Port** : `/dev/ttyUSB0` en général.
+
+Mémoire utilisée par `recepteur_lora_usb` : 6 038 octets de programme (19 %) et
+633 octets de RAM (30 %).
+
+### Câblage
+
+Seul le module LoRa est à brancher, **sur les barrettes**, avec un câble Grove
+vers fils mâles ou des fils séparés :
+
+| Module LoRa | Seeeduino v3.0 |
+|-------------|----------------|
+| TX (fil jaune) | pin **5** |
+| RX (fil blanc) | pin **6** |
+| VCC (fil rouge) | 5V |
+| GND (fil noir) | GND |
+
+Ne pas utiliser les deux connecteurs Grove de la carte : l'un est en I2C (A4 et
+A5), l'autre en UART, normalement relié aux pins 0 et 1 déjà prises par l'USB.
+
+Câbler la carte débranchée, et brancher l'antenne LoRa avant la mise sous
+tension.
+
 ## Vérifier l'émetteur au moniteur série
 
 Régler le moniteur série sur **115200 bauds**, puis appuyer sur RESET. Si la
@@ -193,6 +237,30 @@ Que faire :
 Le nombre de satellites de `$GPGSV` monte en premier, puis `$GPRMC` passe de `V`
 à `A` et les coordonnées apparaissent. Si `$GPGSV` reste à `00` après 15 minutes
 dehors, vérifier l'antenne, l'alimentation, puis le module GPS lui-même.
+
+## Vérifier le récepteur au moniteur série
+
+Moniteur série à **115200 bauds**, émetteur allumé à quelques mètres :
+
+```
+# GPS LoRa Receiver — en attente de trames...
+# LoRa OK @ 434.00 MHz
+$GPRMC,001608.799,V,,,,,0.00,0.00,060180,,,N*4A
+# [1] RSSI: -60 dBm
+```
+
+Une trame arrive toutes les 10 s environ. Le test fonctionne aussi à
+l'intérieur : l'émetteur envoie les trames même sans position valide (`V`).
+
+- `not in sync` au téléversement : vérifier l'interrupteur `M_RST_AUTO` et la
+  carte choisie. Si le message persiste, essayer Arduino Uno, au cas où le
+  bootloader aurait été remplacé.
+- `# ERREUR : init LoRa echouee` : vérifier les fils des pins 5 et 6, souvent
+  inversés, puis l'alimentation du module.
+- `LoRa OK` mais aucune trame : vérifier que l'émetteur affiche aussi `LoRa OK`
+  au démarrage et que `LORA_FREQ` est identique dans les deux programmes.
+
+Fermer le moniteur série avant de lancer LoRa Live dans GPS Viewer.
 
 ## Période d'émission LoRa (`LORA_INTERVAL_MS`)
 
