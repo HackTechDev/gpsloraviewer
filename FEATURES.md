@@ -62,7 +62,7 @@ ou renommé. Un chemin situé en dehors de `$HOME` reste enregistré en absolu.
 - Filtrage automatique des trames invalides (`fix_quality = 0`)
 - **Validation du checksum NMEA** (`*XX` en fin de trame) : les trames corrompues sont rejetées silencieusement, avant même le test de validité du fix — protège notamment contre le bruit radio de la réception LoRa
 - Chaque trace affiche un marqueur de **départ** (cercle) et d'**arrivée** (carré) dans sa couleur
-- La légende indique le nom de chaque fichier
+- La légende indique le nom de chaque fichier ; **cliquer sur un nom** (légende de la carte ou des graphiques) masque ou réaffiche la trace sur la carte, le nom d'une trace masquée étant grisé
 
 ### Sélecteur de trace (Graphiques)
 

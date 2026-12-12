@@ -55,6 +55,8 @@ public:
     void gotoLatLon(double lat, double lon, int zoom);
     void centerOnPhotos();
     void setTrackFilter(const GpsPtr &gps);       // nullptr = toutes visibles
+    void toggleTrackVisible(const GpsPtr &gps);   // clic sur le nom dans une légende
+    bool isTrackHidden(const GpsPtr &gps) const { return m_hiddenTracks.contains(gps); }
     void setCursorTrack(const GpsPtr &gps) { m_gps = gps; }
     void updateCursor(int index);                 // -1 = masqué
     void centerOnPoint(int index);
@@ -114,6 +116,7 @@ signals:
     void noteClicked(int index);
     void playbackIndexChanged(int index);
     void liveFollowChanged(bool on);
+    void trackVisibilityChanged();
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -166,6 +169,9 @@ private:
     void drawCursor(QPainter &p);
     void drawLive(QPainter &p);
     void drawLegend(QPainter &p);
+    bool isTrackDrawn(int i) const;               // filtre + masquage par la légende
+    int legendTrackAt(const QPointF &pos) const;  // -1 = hors d'un nom de trace
+    void updateHoverCursor(const QPointF &pos);
     void drawColorbar(QPainter &p);
     void drawOverview(QPainter &p);
     void drawStatusText(QPainter &p);
@@ -207,6 +213,10 @@ private:
     QVector<GpsPtr> m_tracks;
     GpsPtr m_gps;                                 // trace du curseur
     int m_filterIdx = -1;
+    QSet<GpsPtr> m_hiddenTracks;                  // masquées par clic dans la légende
+    struct LegendRow { QRectF rect; int track; };
+    QVector<LegendRow> m_legendRows;              // zones cliquables (dernier rendu)
+    bool m_legendHover = false;
     TrackMode m_trackMode = TrackMode::Flat;
     QHash<const GpsData *, QPair<double, QVector<int>>> m_simplCache;
     int m_cursorIndex = -1;

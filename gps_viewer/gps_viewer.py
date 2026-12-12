@@ -129,8 +129,10 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
 
         # Canvases
         self._map       = MapCanvas()
-        self._chart_alt = ChartCanvas('Profil altimétrique', C_ALT, self._on_hover, self._on_chart_click)
-        self._chart_spd = ChartCanvas('Vitesse (km/h)',       C_SPD, self._on_hover, self._on_chart_click)
+        self._chart_alt = ChartCanvas('Profil altimétrique', C_ALT, self._on_hover, self._on_chart_click,
+                                      self._on_legend_click)
+        self._chart_spd = ChartCanvas('Vitesse (km/h)',       C_SPD, self._on_hover, self._on_chart_click,
+                                      self._on_legend_click)
         self._stats     = StatsPanel()
 
         # Splitter graphiques (horizontal, en bas)
@@ -197,6 +199,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         self._map.note_requested.connect(self._on_note_requested)
         self._map.note_mode_changed.connect(self._act_note.setChecked)
         self._map.note_clicked.connect(self._on_note_clicked)
+        self._map.track_visibility_changed.connect(self._sync_chart_legends)
         self._act_note.toggled.connect(self._on_note_mode_toggled)
         self._map.playback_index_changed.connect(self._on_hover)
         self._act_follow.toggled.connect(self._map.set_live_follow)
@@ -384,6 +387,19 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
     def _on_chart_click(self, index):
         self._map.center_on_point(index)
 
+    # ── Légende cliquable : afficher / masquer une trace sur la carte ─
+
+    def _on_legend_click(self, index: int):
+        if 0 <= index < len(self._gps_list):
+            self._map.toggle_track_visible(self._gps_list[index])
+
+    def _sync_chart_legends(self):
+        """Grise dans les graphiques le nom des traces masquées sur la carte."""
+        hidden = {i for i, gps in enumerate(self._gps_list)
+                  if self._map.is_track_hidden(gps)}
+        self._chart_alt.set_hidden_series(hidden)
+        self._chart_spd.set_hidden_series(hidden)
+
     # ── Sélection de la trace active pour les graphiques ─────────────
 
     def _refresh_track_combo(self, select_index: int | None = None):
@@ -443,6 +459,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         self._chart_alt.load_multi(series_alt, 'Altitude (m)')
         self._chart_spd.load_multi(series_spd, 'Vitesse (km/h)')
         self._gps = self._gps_list[0]  # trace de référence pour le curseur carte
+        self._sync_chart_legends()
         self._stats.clear()
         n = len(self._gps_list)
         self._sb.showMessage(f'Graphiques : {n} traces GPS superposées')

@@ -23,7 +23,8 @@ C_CURSOR = '#e74c3c'
 # ══════════════════════════════════════════════════════════════════════
 
 class ChartCanvas(FigureCanvas):
-    def __init__(self, title: str, color: str, on_hover, on_click=None):
+    def __init__(self, title: str, color: str, on_hover, on_click=None,
+                 on_legend_click=None):
         self.fig = Figure(facecolor='#f7f8fa')
         super().__init__(self.fig)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -32,6 +33,10 @@ class ChartCanvas(FigureCanvas):
         self._color = color
         self._on_hover = on_hover
         self._on_click = on_click
+        self._on_legend_click = on_legend_click   # reçoit l'index dans load_multi
+        self._legend_series: list = []   # index de série par ligne de la légende
+        self._hidden_series: set  = set()   # traces masquées sur la carte
+        self._legend_hover = False
         self._vline             = None
         self._dist_arr          = None
         self._total_dist        = None
@@ -118,11 +123,13 @@ class ChartCanvas(FigureCanvas):
         self.ax.set_ylabel(ylabel, fontsize=9, color='#888', labelpad=3)
 
         all_val_min, all_val_max, all_dist_max = float('inf'), float('-inf'), 0.0
-        for distances, data, label, color in series:
+        legend_series = []
+        for k, (distances, data, label, color) in enumerate(series):
             valid = [(d, v) for d, v in zip(distances, data) if v is not None]
             if not valid:
                 continue
             ds, vs = zip(*valid)
+            legend_series.append(k)
             ds, vs = np.array(ds), np.array(vs)
             all_dist_max = max(all_dist_max, float(ds[-1]))
             all_val_min  = min(all_val_min,  float(vs.min()))
@@ -141,6 +148,8 @@ class ChartCanvas(FigureCanvas):
         if handles:
             self.ax.legend(handles, labels, fontsize=8, loc='best',
                            framealpha=0.85, edgecolor='#ddd')
+        self._legend_series = legend_series
+        self._style_legend()
 
         self.fig.tight_layout(pad=0.8)
         self.draw()
@@ -204,13 +213,54 @@ class ChartCanvas(FigureCanvas):
                 and self._vline.get_visible())
             self.draw_idle()
 
+    # ── Légende cliquable (multi-traces) ─────────────────────────────
+
+    def set_hidden_series(self, hidden: set):
+        """Grise dans la légende le nom des traces masquées sur la carte."""
+        self._hidden_series = set(hidden)
+        self._style_legend()
+        self.draw_idle()
+
+    def _style_legend(self):
+        leg = self.ax.get_legend()
+        if leg is None:
+            return
+        for k, line, text in zip(self._legend_series, leg.get_lines(),
+                                 leg.get_texts()):
+            hidden = k in self._hidden_series
+            line.set_alpha(0.35 if hidden else 1.0)
+            text.set_color('#aaa' if hidden else 'black')
+
+    def _legend_series_at(self, event) -> int | None:
+        """Index de la série dont le nom est sous la souris, sinon None."""
+        leg = self.ax.get_legend()
+        if leg is None or event.x is None:
+            return None
+        box = leg.get_window_extent()
+        if not box.x0 <= event.x <= box.x1:
+            return None
+        for k, text in zip(self._legend_series, leg.get_texts()):
+            row = text.get_window_extent()
+            if row.y0 - 3 <= event.y <= row.y1 + 3:
+                return k
+        return None
+
     def _mouse_move(self, event):
+        hover = self._legend_series_at(event) is not None
+        if hover != self._legend_hover:
+            self._legend_hover = hover
+            self.setCursor(Qt.PointingHandCursor if hover else Qt.ArrowCursor)
         if event.inaxes != self.ax or self._dist_arr is None:
             return
         idx = int(np.argmin(np.abs(self._dist_arr - event.xdata)))
         self._on_hover(idx)
 
     def _mouse_click(self, event):
+        if event.button == 1 and self._on_legend_click is not None:
+            series = self._legend_series_at(event)
+            if series is not None:
+                self._on_legend_click(series)
+                return
         if event.inaxes != self.ax or self._dist_arr is None or self._on_click is None:
             return
         if event.button != 1:

@@ -68,6 +68,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
     note_clicked           = pyqtSignal(int)    # index dans _note_data
     playback_index_changed = pyqtSignal(int)    # lecture automatique : index courant
     live_follow_changed    = pyqtSignal(bool)   # LoRa Live : suivi de la position
+    track_visibility_changed = pyqtSignal()     # trace masquée / réaffichée (légende)
 
     def __init__(self):
         self.fig = Figure(facecolor='#2b2b2b')
@@ -109,6 +110,9 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
         self._track_artists: list    = []   # un artist (ligne) par GPSData
         self._track_markers: list    = []   # [(start, end), ...] par trace
         self._track_filter_idx: int | None = None  # None = toutes visibles
+        self._hidden_tracks: set = set()    # GPSData masqués par clic dans la légende
+        self._legend_tracks: list = []      # index de trace par ligne de la légende
+        self._legend_hover  = False         # souris sur un nom de la légende
         self._track_mode    = 'flat'    # 'flat' | 'altitude' | 'speed'
         self._colorbar_ax   = None      # inset axes pour la colorbar
 
@@ -218,6 +222,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
     def load(self, gps: GPSData):
         self._gps = gps
         self._gps_list     = [gps]
+        self._hidden_tracks = set()
         self._loading_text = None
         self._error_text   = None
         self._track_artists    = []
@@ -274,8 +279,6 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
                               color=color, markersize=10, zorder=7,
                               markeredgecolor='white', markeredgewidth=2)
             self._track_markers.append((s, e))
-        self.ax.legend(loc='upper left', fontsize=9,
-                       framealpha=0.85, fancybox=True)
         self._cursor_dot, = self.ax.plot([], [], 'o',
             color=C_CURSOR, markersize=self._cursor_dot_size, zorder=10,
             markeredgecolor='white', markeredgewidth=1.5, visible=False)
@@ -816,6 +819,11 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
     # ── Pan (clic gauche + glisser) ──────────────────────────────────
 
     def _on_press(self, event):
+        if event.button == 1:
+            track = self._legend_track_at(event)
+            if track is not None:
+                self.toggle_track_visible(self._gps_list[track])
+                return
         if self._photo_mode:
             if (event.button == 1 and event.inaxes == self.ax
                     and event.xdata is not None
@@ -856,6 +864,8 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
             self.setCursor(Qt.ClosedHandCursor)
 
     def _on_motion(self, event):
+        if self._pan_xy is None:
+            self._update_hover_cursor(event)
         if self._measure_mode:
             if self._meas_pts and event.inaxes == self.ax and event.xdata is not None:
                 self._meas_update_rubber(event.xdata, event.ydata)
@@ -926,6 +936,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
 
         self._gps              = None
         self._gps_list         = []
+        self._hidden_tracks    = set()
         self._cursor_dot       = None
         self._cursor_annot     = None
         self._loading_text     = None
@@ -979,6 +990,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
         self._error_text       = None
         self._gps              = None
         self._gps_list         = []
+        self._hidden_tracks    = set()
         self._cursor_dot       = None
         self._cursor_annot     = None
         self._track_artists    = []
@@ -1027,8 +1039,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
                           color=color, markersize=10, zorder=7,
                           markeredgecolor='white', markeredgewidth=2)
         self._track_markers.append((s, e))
-        self.ax.legend(loc='upper left', fontsize=9,
-                       framealpha=0.85, fancybox=True)
+        self._refresh_legend()
 
         # Nouveau cursor dot + annotation pour cette trace (supprime les anciens)
         for attr in ('_cursor_dot', '_cursor_annot'):
@@ -1090,6 +1101,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
         self._play_bar.setVisible(False)
         self._gps              = None
         self._gps_list         = []
+        self._hidden_tracks    = set()
         self._default_lim      = None
         self._track_artists    = []
         self._track_markers    = []
@@ -1311,21 +1323,96 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
                 self._track_filter_idx = self._gps_list.index(gps)
             except ValueError:
                 self._track_filter_idx = None
+            # Choisir explicitement une trace la rend visible, même masquée avant
+            if gps in self._hidden_tracks:
+                self._hidden_tracks.discard(gps)
+                self.track_visibility_changed.emit()
         self._apply_track_filter()
         self.draw_idle()
 
+    def toggle_track_visible(self, gps: 'GPSData'):
+        """Masque / réaffiche une trace (clic sur son nom dans une légende)."""
+        if gps not in self._gps_list:
+            return
+        self._hidden_tracks ^= {gps}
+        self._apply_track_filter()
+        self.track_visibility_changed.emit()
+        self.draw_idle()
+
+    def is_track_hidden(self, gps: 'GPSData') -> bool:
+        return gps in self._hidden_tracks
+
     def _apply_track_filter(self):
-        """Applique la visibilité des traces selon _track_filter_idx."""
+        """Applique la visibilité des traces (filtre + masquage par la légende)."""
         for i in range(len(self._track_artists)):
-            vis = self._track_filter_idx is None or i == self._track_filter_idx
+            vis = ((self._track_filter_idx is None or i == self._track_filter_idx)
+                   and self._gps_list[i] not in self._hidden_tracks)
             self._track_artists[i].set_visible(vis)
             if i < len(self._track_markers):
                 for m in self._track_markers[i]:
                     m.set_visible(vis)
+        if self._gps in self._hidden_tracks:
+            for a in (self._cursor_dot, self._cursor_annot):
+                if a is not None:
+                    a.set_visible(False)
+        self._refresh_legend()
+
+    # ── Légende cliquable ────────────────────────────────────────────
+
+    def _refresh_legend(self):
+        """Reconstruit la légende ; le nom d'une trace masquée est grisé."""
+        old = self.ax.get_legend()
+        if old is not None:
+            old.remove()
+        live = self._live_line
+        if live is not None and live not in self.ax.lines:
+            live = None                     # retiré par ax.cla()
+        self._legend_tracks = []
+        if live is not None or (self._track_filter_idx is None
+                                and len(self._gps_list) > 1):
+            self._legend_tracks = [
+                i for i in range(len(self._track_markers))
+                if self._track_filter_idx in (None, i)]
+        handles = [self._track_markers[i][0] for i in self._legend_tracks]
+        labels  = [self._gps_list[i].filename for i in self._legend_tracks]
+        if live is not None:
+            handles.append(live)
+            labels.append(live.get_label())
+        if not handles:
+            return
+        leg = self.ax.legend(handles, labels, loc='upper left', fontsize=9,
+                             framealpha=0.85, fancybox=True)
+        for i, handle, text in zip(self._legend_tracks, leg.get_lines(),
+                                   leg.get_texts()):
+            # Le symbole hérite de la visibilité du marqueur de la trace
+            handle.set_visible(True)
+            if self._gps_list[i] in self._hidden_tracks:
+                handle.set_alpha(0.3)
+                text.set_color('#aaa')
+
+    def _legend_track_at(self, event) -> int | None:
+        """Index de la trace dont le nom est sous la souris, sinon None."""
         leg = self.ax.get_legend()
-        if leg is not None:
-            leg.set_visible(
-                self._track_filter_idx is None and len(self._gps_list) > 1)
+        if leg is None or event.x is None:
+            return None
+        box = leg.get_window_extent()
+        if not box.x0 <= event.x <= box.x1:
+            return None
+        for i, text in zip(self._legend_tracks, leg.get_texts()):
+            row = text.get_window_extent()
+            if row.y0 - 3 <= event.y <= row.y1 + 3:
+                return i
+        return None
+
+    def _update_hover_cursor(self, event):
+        """Main pointée sur les noms de la légende, curseur du mode sinon."""
+        hover = self._legend_track_at(event) is not None
+        if hover:
+            self.setCursor(Qt.PointingHandCursor)
+        elif self._legend_hover:
+            tool = self._measure_mode or self._photo_mode or self._note_mode
+            self.setCursor(Qt.CrossCursor if tool else Qt.OpenHandCursor)
+        self._legend_hover = hover
 
     # ── Curseur synchronisé avec les graphiques ──────────────────────
 
@@ -1376,7 +1463,8 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
     def update_cursor(self, index):
         if self._cursor_dot is None or self._gps is None:
             return
-        if index is not None and 0 <= index < self._gps.count:
+        if (index is not None and 0 <= index < self._gps.count
+                and self._gps not in self._hidden_tracks):
             x = float(self._gps.xs[index])
             y = float(self._gps.ys[index])
             self._cursor_dot.set_data([x], [y])

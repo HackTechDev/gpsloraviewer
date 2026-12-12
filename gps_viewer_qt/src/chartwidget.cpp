@@ -97,8 +97,9 @@ void ChartWidget::loadMulti(const QVector<Series> &series, const QString &ylabel
     m_cursor = -1;
     m_empty = false;
     double vmin = 1e300, vmax = -1e300, dmax = 0;
-    for (const auto &s : series) {
-        Plot pl{{}, {}, s.label, s.color, 0.10};
+    for (int k = 0; k < series.size(); ++k) {
+        const Series &s = series[k];
+        Plot pl{{}, {}, s.label, s.color, 0.10, k};
         for (int i = 0; i < s.distances.size() && i < s.data.size(); ++i)
             if (s.data[i]) { pl.xs.append(s.distances[i]); pl.ys.append(*s.data[i]); }
         if (pl.xs.isEmpty())
@@ -131,6 +132,20 @@ void ChartWidget::setShowCursorInfo(bool v)
     update();
 }
 
+void ChartWidget::setHiddenSeries(const QSet<int> &hidden)
+{
+    m_hiddenSeries = hidden;
+    update();
+}
+
+int ChartWidget::legendSeriesAt(const QPointF &pos) const
+{
+    for (const auto &row : m_legendRows)
+        if (row.rect.contains(pos))
+            return row.series;
+    return -1;
+}
+
 QRectF ChartWidget::plotRect() const
 {
     return QRectF(62, 28, std::max(10, width() - 62 - 14), std::max(10, height() - 28 - 40));
@@ -159,6 +174,7 @@ int ChartWidget::nearestIndex(double x) const
 void ChartWidget::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
+    m_legendRows.clear();
     p.setRenderHint(QPainter::Antialiasing);
     p.fillRect(rect(), QColor("#f7f8fa"));
     const QRectF r = plotRect();
@@ -263,9 +279,13 @@ void ChartWidget::paintEvent(QPaintEvent *)
         p.drawRoundedRect(box, 3, 3);
         double y = box.top() + 3 + lh / 2;
         for (auto *pl : labelled) {
-            p.setPen(QPen(pl->color, 1.8));
+            const bool hidden = m_hiddenSeries.contains(pl->series);
+            m_legendRows.append({QRectF(box.left(), y - lh / 2, box.width(), lh), pl->series});
+            QColor lc = pl->color;
+            if (hidden) lc.setAlphaF(0.35f);
+            p.setPen(QPen(lc, 1.8));
             p.drawLine(QPointF(box.left() + 6, y), QPointF(box.left() + 24, y));
-            p.setPen(QColor("#333"));
+            p.setPen(QColor(hidden ? "#aaa" : "#333"));
             p.drawText(QPointF(box.left() + 28, y + fms.ascent() / 2 - 1), pl->label);
             y += lh;
         }
@@ -314,6 +334,7 @@ void ChartWidget::paintEvent(QPaintEvent *)
 
 void ChartWidget::mouseMoveEvent(QMouseEvent *ev)
 {
+    setCursor(legendSeriesAt(ev->position()) >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
     const QRectF r = plotRect();
     const bool inside = r.contains(ev->position());
     if (!inside) {
@@ -332,11 +353,21 @@ void ChartWidget::mouseMoveEvent(QMouseEvent *ev)
 
 void ChartWidget::mousePressEvent(QMouseEvent *ev)
 {
+    const int series = legendSeriesAt(ev->position());
+    if (ev->button() == Qt::LeftButton && series >= 0) {
+        emit legendClicked(series);
+        return;
+    }
     const QRectF r = plotRect();
     if (ev->button() != Qt::LeftButton || !r.contains(ev->position()) || m_dist.isEmpty())
         return;
     const double x = m_xmin + (ev->position().x() - r.left()) / r.width() * (m_xmax - m_xmin);
     emit clicked(nearestIndex(x));
+}
+
+void ChartWidget::mouseDoubleClickEvent(QMouseEvent *ev)
+{
+    mousePressEvent(ev);                       // clics rapprochés : chacun compte
 }
 
 void ChartWidget::leaveEvent(QEvent *)

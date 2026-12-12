@@ -126,6 +126,8 @@ Répétez l'opération autant de fois que nécessaire. Chaque trace est affiché
 
 Une **légende** apparaît en haut à gauche de la carte avec le nom de chaque fichier.
 
+**Cliquez sur un nom** dans la légende pour masquer la trace sur la carte (le nom devient grisé) ; cliquez à nouveau pour la réafficher. Les noms de la légende des graphiques, en mode **Toutes les traces GPS**, fonctionnent de la même façon ; les profils restent affichés dans les graphiques. Sélectionner une trace masquée dans le combo **▧ Graphiques :** la réaffiche.
+
 ### Sélectionner la trace analysée
 
 Dès que deux traces ou plus sont chargées, un sélecteur **▧ Graphiques :** apparaît dans la barre d'outils :

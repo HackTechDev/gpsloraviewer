@@ -128,6 +128,7 @@ class LiveTrackMixin:
         self._live_xs = []
         self._live_ys = []
         self._live_active = False
+        self._refresh_legend()
         self.draw_idle()
 
     # ── Création / suppression des artistes ──────────────────────────
@@ -148,8 +149,7 @@ class LiveTrackMixin:
             bbox=dict(boxstyle='round,pad=0.3', facecolor='white',
                       alpha=0.88, edgecolor=c, linewidth=0.8))
         self._live_label.set_visible(False)
-        self.ax.legend(loc='upper left', fontsize=9,
-                       framealpha=0.85, fancybox=True)
+        self._refresh_legend()
 
     def _init_live_map(self, x_m: float, y_m: float):
         """Configure la vue centrée sur le premier point live (carte était vide)."""

@@ -200,6 +200,9 @@ void MainWindow::buildUi()
     connect(m_chartSpd, &ChartWidget::hovered, this, &MainWindow::onHover);
     connect(m_chartAlt, &ChartWidget::clicked, m_map, &MapWidget::centerOnPoint);
     connect(m_chartSpd, &ChartWidget::clicked, m_map, &MapWidget::centerOnPoint);
+    connect(m_chartAlt, &ChartWidget::legendClicked, this, &MainWindow::onLegendClicked);
+    connect(m_chartSpd, &ChartWidget::legendClicked, this, &MainWindow::onLegendClicked);
+    connect(m_map, &MapWidget::trackVisibilityChanged, this, &MainWindow::syncChartLegends);
 }
 
 QWidget *MainWindow::buildLoraLogPanel()
@@ -654,6 +657,24 @@ void MainWindow::onChartTrackChanged(int index)
     statusBar()->showMessage(msg);
 }
 
+// Clic sur le nom d'une trace dans la légende d'un graphique
+void MainWindow::onLegendClicked(int index)
+{
+    if (index >= 0 && index < m_gpsList.size())
+        m_map->toggleTrackVisible(m_gpsList[index]);
+}
+
+// Grise dans les graphiques le nom des traces masquées sur la carte
+void MainWindow::syncChartLegends()
+{
+    QSet<int> hidden;
+    for (int i = 0; i < m_gpsList.size(); ++i)
+        if (m_map->isTrackHidden(m_gpsList[i]))
+            hidden.insert(i);
+    m_chartAlt->setHiddenSeries(hidden);
+    m_chartSpd->setHiddenSeries(hidden);
+}
+
 void MainWindow::showAllTracksCharts()
 {
     QVector<ChartWidget::Series> alt, spd;
@@ -670,6 +691,7 @@ void MainWindow::showAllTracksCharts()
     m_chartSpd->loadMulti(spd, QStringLiteral("Vitesse (km/h)"));
     m_gps = m_gpsList.first();                    // trace de référence du curseur carte
     m_map->setCursorTrack(m_gps);
+    syncChartLegends();
     m_stats->clear();
     statusBar()->showMessage(QStringLiteral("Graphiques : %1 traces GPS superposées").arg(m_gpsList.size()));
 }

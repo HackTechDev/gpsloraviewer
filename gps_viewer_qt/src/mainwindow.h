@@ -67,6 +67,8 @@ private:
     void refreshTrackCombo(int selectIndex);
     void onChartTrackChanged(int index);
     void showAllTracksCharts();
+    void onLegendClicked(int index);
+    void syncChartLegends();
 
     // Outils
     void open3dView();

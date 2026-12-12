@@ -218,6 +218,8 @@ void MapWidget::load(const GpsPtr &gps)
     m_tracks = {gps};
     m_gps = gps;
     m_filterIdx = -1;
+    m_hiddenTracks.clear();
+    m_legendRows.clear();
     const QRectF b = tracksBounds(gps, 0.18, 100);
     m_defaultBounds = b;
     fitBounds(b.left(), b.right(), b.top(), b.bottom());
@@ -272,6 +274,8 @@ void MapWidget::reset()
     m_tracks.clear();
     m_gps.reset();
     m_filterIdx = -1;
+    m_hiddenTracks.clear();
+    m_legendRows.clear();
     m_hasView = false;
     m_fitBounds.reset();
     m_defaultBounds = QRectF();
@@ -323,6 +327,8 @@ void MapWidget::centerOnPhotos()
     m_tracks.clear();
     m_gps.reset();
     m_filterIdx = -1;
+    m_hiddenTracks.clear();
+    m_legendRows.clear();
     m_defaultBounds = QRectF(xmin - mg, ymin - mg, xmax - xmin + 2 * mg, ymax - ymin + 2 * mg);
     fitBounds(xmin - mg, xmax + mg, ymin - mg, ymax + mg);
     clearContours();
@@ -333,7 +339,25 @@ void MapWidget::centerOnPhotos()
 void MapWidget::setTrackFilter(const GpsPtr &gps)
 {
     m_filterIdx = gps ? int(m_tracks.indexOf(gps)) : -1;
+    // Choisir explicitement une trace la rend visible, même masquée auparavant
+    if (gps && m_hiddenTracks.remove(gps))
+        emit trackVisibilityChanged();
     update();
+}
+
+void MapWidget::toggleTrackVisible(const GpsPtr &gps)
+{
+    if (!m_tracks.contains(gps))
+        return;
+    if (!m_hiddenTracks.remove(gps))
+        m_hiddenTracks.insert(gps);
+    emit trackVisibilityChanged();
+    update();
+}
+
+bool MapWidget::isTrackDrawn(int i) const
+{
+    return (m_filterIdx == -1 || i == m_filterIdx) && !m_hiddenTracks.contains(m_tracks[i]);
 }
 
 void MapWidget::updateCursor(int index)
@@ -739,7 +763,7 @@ void MapWidget::drawTracks(QPainter &p)
 {
     p.save();
     for (int i = 0; i < m_tracks.size(); ++i) {
-        if (m_filterIdx != -1 && i != m_filterIdx)
+        if (!isTrackDrawn(i))
             continue;
         const GpsData &g = *m_tracks[i];
         const QColor color = colors::track(i);
@@ -768,7 +792,7 @@ void MapWidget::drawTracks(QPainter &p)
     }
     // Marqueurs départ (cercle) / arrivée (carré)
     for (int i = 0; i < m_tracks.size(); ++i) {
-        if (m_filterIdx != -1 && i != m_filterIdx)
+        if (!isTrackDrawn(i))
             continue;
         const GpsData &g = *m_tracks[i];
         p.setPen(QPen(Qt::white, 2));
@@ -931,7 +955,7 @@ void MapWidget::drawNotes(QPainter &p)
 
 void MapWidget::drawCursor(QPainter &p)
 {
-    if (!m_gps || m_cursorIndex < 0 || m_cursorIndex >= m_gps->count())
+    if (!m_gps || m_cursorIndex < 0 || m_cursorIndex >= m_gps->count() || isTrackHidden(m_gps))
         return;
     const int i = m_cursorIndex;
     const QPointF s = toScreen(m_gps->xs[i], m_gps->ys[i]);
@@ -1008,17 +1032,18 @@ void MapWidget::drawLive(QPainter &p)
 
 void MapWidget::drawLegend(QPainter &p)
 {
+    m_legendRows.clear();
     const bool showTracks = m_filterIdx == -1 && m_tracks.size() > 1;
     if (!showTracks && !m_liveActive)
         return;
-    struct Entry { QColor color; QString label; bool line; };
+    struct Entry { QColor color; QString label; int track; };   // track -1 = LoRa Live
     QVector<Entry> entries;
     if (showTracks || m_liveActive)
         for (int i = 0; i < m_tracks.size(); ++i)
             if (m_filterIdx == -1 || i == m_filterIdx)
-                entries.append({colors::track(i), m_tracks[i]->filename, false});
+                entries.append({colors::track(i), m_tracks[i]->filename, i});
     if (m_liveActive)
-        entries.append({m_liveColor, QStringLiteral("◎ LoRa Live"), true});
+        entries.append({m_liveColor, QStringLiteral("◎ LoRa Live"), -1});
     if (entries.isEmpty())
         return;
     p.save();
@@ -1036,19 +1061,42 @@ void MapWidget::drawLegend(QPainter &p)
     p.drawRoundedRect(box, 4, 4);
     double y = box.top() + 4 + lh / 2;
     for (const auto &e : entries) {
-        if (e.line) {
+        const bool hidden = e.track >= 0 && isTrackHidden(m_tracks[e.track]);
+        if (e.track >= 0)
+            m_legendRows.append({QRectF(box.left(), y - lh / 2, box.width(), lh), e.track});
+        if (e.track < 0) {
             p.setPen(QPen(e.color, 2.5, Qt::SolidLine, Qt::RoundCap));
             p.drawLine(QPointF(box.left() + 8, y), QPointF(box.left() + 30, y));
         } else {
-            p.setPen(QPen(Qt::white, 1.5));
-            p.setBrush(e.color);
+            // Trace masquée : pastille vide et nom grisé
+            p.setPen(hidden ? QPen(withAlpha(e.color, 0.6), 1.5) : QPen(Qt::white, 1.5));
+            p.setBrush(hidden ? QBrush(Qt::NoBrush) : QBrush(e.color));
             p.drawEllipse(QPointF(box.left() + 19, y), 5.5, 5.5);
         }
-        p.setPen(QColor("#222"));
+        p.setPen(QColor(hidden ? "#aaa" : "#222"));
         p.drawText(QPointF(box.left() + 38, y + fm.ascent() / 2 - 1), e.label);
         y += lh;
     }
     p.restore();
+}
+
+int MapWidget::legendTrackAt(const QPointF &pos) const
+{
+    for (const auto &row : m_legendRows)
+        if (row.rect.contains(pos))
+            return row.track;
+    return -1;
+}
+
+// Main pointée sur les noms cliquables de la légende, curseur du mode sinon
+void MapWidget::updateHoverCursor(const QPointF &pos)
+{
+    const bool hover = !m_panStart && legendTrackAt(pos) >= 0;
+    if (hover)
+        setCursor(Qt::PointingHandCursor);
+    else if (m_legendHover)
+        setCursor(m_measureMode || m_photoMode || m_noteMode ? Qt::CrossCursor : Qt::OpenHandCursor);
+    m_legendHover = hover;
 }
 
 void MapWidget::drawColorbar(QPainter &p)
@@ -1183,6 +1231,11 @@ void MapWidget::mousePressEvent(QMouseEvent *ev)
 {
     if (ev->button() != Qt::LeftButton || !m_hasView)
         return;
+    const int track = legendTrackAt(ev->position());
+    if (track >= 0) {
+        toggleTrackVisible(m_tracks[track]);
+        return;
+    }
     const QPointF w = toWorld(ev->position());
     if (m_photoMode) {
         emit photoRequested(w.x(), w.y());
@@ -1215,6 +1268,10 @@ void MapWidget::mousePressEvent(QMouseEvent *ev)
 
 void MapWidget::mouseDoubleClickEvent(QMouseEvent *ev)
 {
+    if (ev->button() == Qt::LeftButton && legendTrackAt(ev->position()) >= 0) {
+        mousePressEvent(ev);                   // clics rapprochés : chacun bascule la trace
+        return;
+    }
     if (ev->button() == Qt::LeftButton && m_measureMode) {
         m_measTimer.stop();
         m_measPending.reset();
@@ -1225,6 +1282,8 @@ void MapWidget::mouseDoubleClickEvent(QMouseEvent *ev)
 void MapWidget::mouseMoveEvent(QMouseEvent *ev)
 {
     const QPointF pos = ev->position();
+    if (!m_panStart)
+        updateHoverCursor(pos);
     if (m_measureMode) {
         if (!m_measPts.isEmpty() && m_hasView) {
             m_measRubber = toWorld(pos);
