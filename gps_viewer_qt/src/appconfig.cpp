@@ -20,6 +20,7 @@ QString recentFile()       { return configDir() + "/recent_tracks.json"; }
 QString lastTrackFile()    { return configDir() + "/last_track.txt"; }
 QString settingsFile()     { return configDir() + "/settings.json"; }
 QString layoutFile()       { return configDir() + "/layout.json"; }
+QString sessionFile()      { return configDir() + "/session.json"; }
 QString tracksDir()
 {
     const QByteArray env = qgetenv("GPSV_TRACKS_DIR");
@@ -122,6 +123,32 @@ void saveLayout(const Layout &l)
         {"splitter_v", fromIntList(l.splitterV)},
     };
     writeBytes(layoutFile(), QJsonDocument(d).toJson(QJsonDocument::Compact));
+}
+
+bool loadSession(Session &out)
+{
+    bool ok;
+    const QJsonObject d = readJson(sessionFile(), &ok).object();
+    if (!ok)
+        return false;
+    out.trackJson = d.value("track_json").toString();
+    out.gpsFiles.clear();
+    for (const auto &v : d.value("gps_files").toArray())
+        out.gpsFiles.append(v.toString());
+    out.hidden    = toIntList(d.value("hidden"));
+    out.selection = d.value("selection").toInt(-1);
+    return true;
+}
+
+void saveSession(const Session &s)
+{
+    QJsonObject d{
+        {"track_json", s.trackJson},
+        {"gps_files", QJsonArray::fromStringList(s.gpsFiles)},
+        {"hidden", fromIntList(s.hidden)},
+        {"selection", s.selection},
+    };
+    writeBytes(sessionFile(), QJsonDocument(d).toJson(QJsonDocument::Indented));
 }
 
 QStringList loadRecent()

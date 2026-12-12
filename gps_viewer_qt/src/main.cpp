@@ -70,12 +70,13 @@ int main(int argc, char *argv[])
     splash->show();
     app.processEvents();
 
-    MainWindow win;
+    // Un fichier passé en argument remplace la reprise de la dernière session
+    const QStringList args = app.arguments();
+    MainWindow win(args.size() <= 1);
     win.show();
     splash->finish(&win);
     splash->deleteLater();
 
-    const QStringList args = app.arguments();
     if (args.size() > 1) {
         const QString path = args.at(1);
         if (path.endsWith(QStringLiteral(".json"), Qt::CaseInsensitive))

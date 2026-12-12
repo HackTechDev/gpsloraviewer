@@ -1657,9 +1657,20 @@ void MapWidget::playbackShow(const GpsPtr &gps)
     m_scrubber->setRange(0, gps->count() - 1);
     m_scrubber->setValue(0);
     m_scrubber->blockSignals(false);
-    m_playBar->setVisible(true);
+    m_playBar->setVisible(m_playBarEnabled);
     layoutPlayBar();
     m_playBar->raise();
+}
+
+void MapWidget::setPlayBarEnabled(bool on)
+{
+    m_playBarEnabled = on;
+    if (!on)
+        m_playBtn->setChecked(false);          // pas de lecture sans bouton Pause
+    m_playBar->setVisible(on && m_gps);        // sans trace : apparaîtra au chargement
+    layoutPlayBar();
+    m_playBar->raise();
+    update();
 }
 
 void MapWidget::playbackToggle(bool checked)

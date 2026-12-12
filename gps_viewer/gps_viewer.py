@@ -81,17 +81,20 @@ def _extract_time_strs(gps) -> list:
 # ══════════════════════════════════════════════════════════════════════
 
 class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
-    def __init__(self):
+    def __init__(self, restore_session: bool = True):
+        """restore_session : recharge les traces affichées à la dernière fermeture."""
         super().__init__()
         self.setWindowTitle('GPS Viewer')
         self.resize(1380, 840)
         self._gps: GPSData | None = None
         self._gps_list: list      = []
+        self._missing_gps: list   = []   # traces introuvables au chargement
         self._view3d: 'View3DWindow | None' = None
         self._startup_photos_shown = False
         self._parcours_titre: str = ''
         self._parcours_description: str = ''
         # ── Paramètres par défaut (écrasés par _load_settings) ──
+        self._play_bar_shown: bool = True   # menu Affichage
         self._pref_track_linewidth: float = 2.5
         self._pref_map_alpha:       float = 1.0
         self._pref_photo_zoom:      float = 0.8
@@ -118,7 +121,10 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         self._lora_chart_timer = QTimer(self, interval=3000, singleShot=False)
         self._lora_chart_timer.timeout.connect(self._update_lora_charts)
         self.setAcceptDrops(True)
-        self._load_track_json()
+        if restore_session:
+            self._restore_session()
+        else:
+            self._load_track_json()
         if self._pref_remember_layout:
             self._restore_layout()
 
@@ -553,11 +559,15 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
 
     def closeEvent(self, event):
         # Arrêt propre du thread LoRa avant fermeture (sans demander de charger)
+        live_file = None   # réception en cours : trace affichée elle aussi
         if self._lora_thread is not None:
+            if len(self._lora_raw_points) >= 2:
+                live_file = self._lora_output_path
             self._lora_chart_timer.stop()
             self._lora_thread.stop()
             self._lora_thread.wait(2000)
             self._lora_thread = None
+        self._save_session(live_file)
         # Tuiles : annule les téléchargements en attente et coupe l'émission
         # des signaux (les threads du chargeur ne sont pas des QThread).
         self._map._tiles.shutdown()
@@ -624,6 +634,14 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         info = self._TILE_SOURCES[key]
         self._map.set_tile_source(info['source'], info.get('headers', {}))
         self._btn_tiles.setText(f"▦  {info['short']}")
+
+    # ── Barre de suivi du tracé ───────────────────────────────────────
+
+    def _toggle_play_bar(self):
+        self._play_bar_shown = not self._play_bar_shown
+        self._map.set_play_bar_enabled(self._play_bar_shown)
+        verbe = 'Cacher' if self._play_bar_shown else 'Afficher'
+        self._act_play_bar.setText(f'{verbe} la barre de suivi du tracé')
 
     # ── Plein écran ───────────────────────────────────────────────────
 
@@ -749,12 +767,75 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
             return str(p.resolve())
         return None
 
-    def _load_track_json(self):
-        """Charge les traces GPS et les annotations photo depuis le fichier actif."""
+    # ── Session : traces affichées à la dernière fermeture ───────────
+    # Les parcours JSON ne sont pas modifiés : une trace ajoutée sans être
+    # enregistrée est seulement notée dans session.json (partagé avec Qt).
+
+    def _save_session(self, live_file: 'Path | None' = None):
+        n   = len(self._gps_list)
+        sel = self._track_combo.currentIndex()
+        if self._map._track_filter_idx is None and not (n and sel == n):
+            sel = -1                       # sélection par défaut
+        files = [os.path.abspath(g.filepath) for g in self._gps_list]
+        if live_file is not None:
+            if n and sel == n:
+                sel += 1                   # « Toutes les traces » : une de plus
+            files.append(str(live_file))
+        # Conservées : le disque ou la clé USB peut revenir au prochain lancement
+        files += self._missing_gps
+        self._write_session({
+            'track_json': os.path.abspath(self._current_track_path),
+            'gps_files':  [_to_portable_path(f) for f in files],
+            'hidden':     [i for i, g in enumerate(self._gps_list)
+                           if self._map.is_track_hidden(g)],
+            'selection':  sel,
+        })
+
+    def _restore_session(self):
+        s     = self._read_session()
+        files = s.get('gps_files')
+        if not files or s.get('track_json') != os.path.abspath(self._current_track_path):
+            self._load_track_json()        # pas de session pour ce parcours
+            return
+        self._load_track_json(files)
+        n = len(self._gps_list)
+        if n > 1:
+            self._map.reset_view()         # vue englobant toutes les traces
+        if n != len(files):
+            return                         # trace manquante : index décalés
+        sel = s.get('selection', -1)
+        if 0 <= sel < self._track_combo.count():
+            self._track_combo.blockSignals(True)
+            self._track_combo.setCurrentIndex(sel)
+            self._track_combo.blockSignals(False)
+            self._on_chart_track_changed(sel)
+        for i in s.get('hidden', []):
+            if 0 <= i < n and not self._map.is_track_hidden(self._gps_list[i]):
+                self._map.toggle_track_visible(self._gps_list[i])
+
+    def _load_gps_files(self, files: list) -> list:
+        """Charge les traces et retourne celles qui sont introuvables."""
+        self._missing_gps = []
+        for gps_file in files:
+            resolved = _from_portable_path(gps_file)
+            if Path(resolved).exists():
+                print(f'[JSON]   trace GPS : {resolved}')
+                self._load(resolved)
+            else:
+                print(f'[JSON]   trace GPS introuvable, ignorée : {resolved}')
+                self._missing_gps.append(resolved)
+        return self._missing_gps
+
+    def _load_track_json(self, session_gps: list | None = None):
+        """Charge les traces GPS et les annotations photo depuis le fichier actif.
+
+        session_gps : traces à charger à la place de celles du parcours.
+        """
         if not self._current_track_path.exists():
             print(f'[JSON] Fichier introuvable : {self._current_track_path}')
             self._sb.showMessage(
                 f'Fichier introuvable : {self._current_track_path}')
+            self._load_gps_files(session_gps or [])   # parcours jamais enregistré
             return
         print(f'[JSON] Ouverture de {self._current_track_path}')
         try:
@@ -769,6 +850,8 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
                 single = data.get('gps_file')
                 if single:
                     gps_files = [single]
+            if session_gps:
+                gps_files = session_gps
 
             # Construit les entrées photo AVANT le chargement GPS
             # pour que map.load() puisse les dessiner immédiatement via _redraw_photos()
@@ -820,21 +903,13 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
             self._track_sel_action.setVisible(False)
             self._track_sel_sep.setVisible(False)
 
-            missing = []
-            for gps_file in gps_files:
-                resolved = _from_portable_path(gps_file)
-                if Path(resolved).exists():
-                    print(f'[JSON]   trace GPS : {resolved}')
-                    self._load(resolved)
-                else:
-                    print(f'[JSON]   trace GPS introuvable, ignorée : {resolved}')
-                    missing.append(resolved)
+            missing = self._load_gps_files(gps_files)
 
             print(f'[JSON] OK — {len(gps_files)} trace(s) référencée(s), '
                   f'{len(missing)} introuvable(s), '
                   f'{len(entries)} photo(s), {len(note_entries)} note(s)')
 
-            if missing and len(missing) == len(gps_files):
+            if not session_gps and missing and len(missing) == len(gps_files):
                 self._sb.showMessage(
                     'Aucune trace GPS trouvée — chemins introuvables '
                     f'({len(missing)}), voir la console.')
@@ -892,6 +967,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         # Réinitialise tout l'état
         self._gps      = None
         self._gps_list = []
+        self._missing_gps = []
         self._parcours_titre       = ''
         self._parcours_description = ''
         self._map.reset()
@@ -1261,7 +1337,8 @@ def main():
     splash.show()
     app.processEvents()
 
-    win = MainWindow()
+    # Un fichier passé en argument remplace la reprise de la dernière session
+    win = MainWindow(restore_session=len(sys.argv) <= 1)
     win.show()
     splash.finish(win)
 

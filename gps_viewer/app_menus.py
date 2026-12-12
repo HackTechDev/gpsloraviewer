@@ -269,6 +269,12 @@ class MenusMixin:
         self._act_fullscreen.toggled.connect(self._set_fullscreen)
         nm.addAction(self._act_fullscreen)
 
+        vm = mb.addMenu('Affichage')
+        self._act_play_bar = QAction('Cacher la barre de suivi du tracé', self)
+        self._act_play_bar.setShortcut('Ctrl+B')
+        self._act_play_bar.triggered.connect(self._toggle_play_bar)
+        vm.addAction(self._act_play_bar)
+
         om = mb.addMenu('Outils')
         a_monitor = QAction('Données GPS reçues (LoRa)…', self)
         a_monitor.setShortcut('Ctrl+Shift+L')

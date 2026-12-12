@@ -21,6 +21,7 @@ Le fichier de trace JSON est le document central de l'application. Il regroupe :
 
 - Au **démarrage**, un écran de démarrage (splash screen) s'affiche brièvement pendant le chargement. Un fichier `logo.png` dans le dossier `gps_viewer/` personnalise le logo.
 - Au **démarrage** sans argument, le dernier fichier JSON utilisé est rouvert automatiquement (`~/.config/gps_viewer/last_track.txt`)
+- **Reprise des dernières traces** : les traces GPS affichées à la fermeture sont rechargées au lancement suivant, même si elles n'ont pas été enregistrées dans le parcours, avec les traces masquées et la sélection du combo « Graphiques » (`~/.config/gps_viewer/session.json`, partagé par les deux versions) ; non appliqué si un fichier est passé en argument
 - **Fichiers récents JSON** : menu Fichier → Fichiers récents JSON (10 derniers, persistés dans `~/.config/gps_viewer/recent_tracks.json`)
 - **Glisser-déposer** d'un fichier `.txt` / `.nmea` / `.log` directement sur la fenêtre
 - **Argument en ligne de commande** : `python3 gps_viewer/gps_viewer.py fichier.txt` (ajoute une trace) ou `python3 gps_viewer/gps_viewer.py parcours.json` (ouvre le parcours)
@@ -140,7 +141,7 @@ La même information apparaît dans les annotations des deux graphiques (profil 
 
 ### Barre de lecture « Suivre »
 
-Visible en bas de la carte dès qu'une trace GPS est chargée :
+Visible en bas de la carte dès qu'une trace GPS est chargée ; menu **Affichage → Cacher / Afficher la barre de suivi du tracé** (`Ctrl+B`), la cacher met la lecture en pause :
 
 | Contrôle | Description |
 |----------|-------------|

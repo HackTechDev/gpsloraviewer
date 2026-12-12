@@ -99,7 +99,7 @@ double round8(double v) { return std::round(v * 1e8) / 1e8; }
 //  Construction
 // ══════════════════════════════════════════════════════════════════════
 
-MainWindow::MainWindow()
+MainWindow::MainWindow(bool restoreSession)
 {
     setWindowTitle(QStringLiteral("GPS Viewer"));
     resize(1380, 840);
@@ -116,7 +116,10 @@ MainWindow::MainWindow()
     m_loraChartTimer.setInterval(3000);
     connect(&m_loraChartTimer, &QTimer::timeout, this, &MainWindow::updateLoraCharts);
     setAcceptDrops(true);
-    loadTrackJson();
+    if (restoreSession)
+        restoreLastSession();
+    else
+        loadTrackJson();
     if (m_settings.rememberLayout) {
         cfg::Layout l;
         if (cfg::loadLayout(l) && l.width > 0 && l.height > 0)
@@ -406,6 +409,10 @@ void MainWindow::buildMenus()
     m_actFullscreen->setShortcut(QKeySequence("F11"));
     connect(m_actFullscreen, &QAction::toggled, this, &MainWindow::setFullscreen);
 
+    QMenu *vm = mb->addMenu(QStringLiteral("Affichage"));
+    m_actPlayBar = vm->addAction(QStringLiteral("Cacher la barre de suivi du tracé"), this, &MainWindow::togglePlayBar);
+    m_actPlayBar->setShortcut(QKeySequence("Ctrl+B"));
+
     QMenu *om = mb->addMenu(QStringLiteral("Outils"));
     om->addAction(QStringLiteral("Données GPS reçues (LoRa)…"), this, [this]() { showLoraMonitor(); })
         ->setShortcut(QKeySequence("Ctrl+Shift+L"));
@@ -479,13 +486,17 @@ void MainWindow::showEvent(QShowEvent *ev)
 
 void MainWindow::closeEvent(QCloseEvent *ev)
 {
+    QString liveFile;                             // réception en cours : trace affichée elle aussi
     if (m_loraThread) {
+        if (m_loraRawPoints.size() >= 2)
+            liveFile = m_loraOutputPath;
         m_loraChartTimer.stop();
         m_loraThread->stop();
         m_loraThread->wait(2000);
         delete m_loraThread;
         m_loraThread = nullptr;
     }
+    saveSession(liveFile);
     m_map->shutdown();
     if (m_view3d)
         m_view3d->cancelFetch();
@@ -741,6 +752,14 @@ void MainWindow::selectTrackMode(MapWidget::TrackMode mode)
     m_map->setTrackMode(mode);
 }
 
+void MainWindow::togglePlayBar()
+{
+    m_playBarShown = !m_playBarShown;
+    m_map->setPlayBarEnabled(m_playBarShown);
+    m_actPlayBar->setText(m_playBarShown ? QStringLiteral("Cacher la barre de suivi du tracé")
+                                         : QStringLiteral("Afficher la barre de suivi du tracé"));
+}
+
 void MainWindow::setFullscreen(bool on)
 {
     if (on == isFullScreen())
@@ -889,11 +908,81 @@ QString MainWindow::resolveMediaPath(const QString &pathStr) const
     return {};
 }
 
-void MainWindow::loadTrackJson()
+QStringList MainWindow::loadGpsFiles(const QStringList &files)
+{
+    m_missingGps.clear();
+    for (const QString &gf : files) {
+        const QString resolved = cfg::fromPortablePath(gf);
+        if (QFileInfo::exists(resolved)) {
+            qInfo().noquote() << "[JSON]   trace GPS :" << resolved;
+            loadGps(resolved);
+        } else {
+            qInfo().noquote() << "[JSON]   trace GPS introuvable, ignorée :" << resolved;
+            m_missingGps.append(resolved);
+        }
+    }
+    return m_missingGps;
+}
+
+// ── Session : traces affichées à la dernière fermeture ───────────────
+// Les parcours JSON ne sont pas modifiés : une trace ajoutée sans être
+// enregistrée est seulement notée dans session.json.
+
+void MainWindow::saveSession(const QString &liveFile)
+{
+    cfg::Session s;
+    s.trackJson = QFileInfo(m_currentTrackPath).absoluteFilePath();
+    for (int i = 0; i < m_gpsList.size(); ++i) {
+        s.gpsFiles.append(cfg::toPortablePath(m_gpsList[i]->filepath));
+        if (m_map->isTrackHidden(m_gpsList[i]))
+            s.hidden.append(i);
+    }
+    const int sel = m_trackCombo->currentIndex();
+    if (m_map->hasTrackFilter() || (sel >= 0 && sel == m_gpsList.size()))
+        s.selection = sel;
+    if (!liveFile.isEmpty()) {
+        if (s.selection == m_gpsList.size())
+            ++s.selection;                        // « Toutes les traces » : une de plus
+        s.gpsFiles.append(cfg::toPortablePath(liveFile));
+    }
+    // Conservées : le disque ou la clé USB peut revenir au prochain lancement
+    for (const QString &f : m_missingGps)
+        s.gpsFiles.append(cfg::toPortablePath(f));
+    cfg::saveSession(s);
+}
+
+void MainWindow::restoreLastSession()
+{
+    cfg::Session s;
+    if (!cfg::loadSession(s) || s.gpsFiles.isEmpty()
+        || s.trackJson != QFileInfo(m_currentTrackPath).absoluteFilePath()) {
+        loadTrackJson();                          // pas de session pour ce parcours
+        return;
+    }
+    loadTrackJson(s.gpsFiles);
+    const int n = m_gpsList.size();
+    if (n > 1)
+        m_map->resetView();                       // vue englobant toutes les traces
+    if (n != s.gpsFiles.size())
+        return;                                   // trace manquante : index décalés
+    if (s.selection >= 0 && s.selection < m_trackCombo->count()) {
+        m_trackCombo->blockSignals(true);
+        m_trackCombo->setCurrentIndex(s.selection);
+        m_trackCombo->blockSignals(false);
+        onChartTrackChanged(s.selection);
+    }
+    for (int i : s.hidden)
+        if (i >= 0 && i < n && !m_map->isTrackHidden(m_gpsList[i]))
+            m_map->toggleTrackVisible(m_gpsList[i]);
+}
+
+// sessionGps : traces à charger à la place de celles du parcours
+void MainWindow::loadTrackJson(const QStringList &sessionGps)
 {
     if (!QFileInfo::exists(m_currentTrackPath)) {
         qInfo().noquote() << "[JSON] Fichier introuvable :" << m_currentTrackPath;
         statusBar()->showMessage(QStringLiteral("Fichier introuvable : ") + m_currentTrackPath);
+        loadGpsFiles(sessionGps);                 // parcours jamais enregistré
         return;
     }
     qInfo().noquote() << "[JSON] Ouverture de" << m_currentTrackPath;
@@ -923,6 +1012,8 @@ void MainWindow::loadTrackJson()
         gpsFiles.append(v.toString());
     if (gpsFiles.isEmpty() && !data.value("gps_file").toString().isEmpty())
         gpsFiles.append(data.value("gps_file").toString());
+    if (!sessionGps.isEmpty())
+        gpsFiles = sessionGps;
 
     // Annotations chargées AVANT les traces (dessinées dès le chargement GPS)
     QVector<PhotoEntry> photos;
@@ -966,21 +1057,11 @@ void MainWindow::loadTrackJson()
     m_gps.reset();
     resetTrackCombo();
 
-    QStringList missing;
-    for (const QString &gf : gpsFiles) {
-        const QString resolved = cfg::fromPortablePath(gf);
-        if (QFileInfo::exists(resolved)) {
-            qInfo().noquote() << "[JSON]   trace GPS :" << resolved;
-            loadGps(resolved);
-        } else {
-            qInfo().noquote() << "[JSON]   trace GPS introuvable, ignorée :" << resolved;
-            missing.append(resolved);
-        }
-    }
+    const QStringList missing = loadGpsFiles(gpsFiles);
     qInfo().noquote() << QStringLiteral("[JSON] OK — %1 trace(s) référencée(s), %2 introuvable(s), %3 photo(s), %4 note(s)")
                              .arg(gpsFiles.size()).arg(missing.size()).arg(photos.size()).arg(notes.size());
 
-    if (!missing.isEmpty() && missing.size() == gpsFiles.size()) {
+    if (sessionGps.isEmpty() && !missing.isEmpty() && missing.size() == gpsFiles.size()) {
         statusBar()->showMessage(QStringLiteral("Aucune trace GPS trouvée — chemins introuvables (%1), voir la console.")
                                      .arg(missing.size()));
         QMessageBox::warning(this, QStringLiteral("Traces GPS introuvables"),
@@ -1030,6 +1111,7 @@ void MainWindow::newParcours()
 
     m_gps.reset();
     m_gpsList.clear();
+    m_missingGps.clear();
     m_parcoursTitre.clear();
     m_parcoursDescription.clear();
     m_map->reset();

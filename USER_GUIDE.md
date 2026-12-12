@@ -70,7 +70,7 @@ L'application existe aussi en version native C++ / Qt 6 (`gps_viewer_qt/`), aux 
 
 Les deux versions partagent les préférences, la liste des fichiers récents, le cache de tuiles et les parcours : on peut passer de l'une à l'autre sans rien convertir. Les quelques différences (source des altitudes des courbes de niveau, rendu de la vue 3D) sont décrites dans [gps_viewer_qt/README.md](gps_viewer_qt/README.md).
 
-Au démarrage sans argument, l'application rouvre automatiquement le **dernier parcours utilisé**.
+Au démarrage sans argument, l'application rouvre automatiquement le **dernier parcours utilisé** et recharge les **traces GPS affichées à la dernière fermeture**, même si vous ne les aviez pas enregistrées dans le parcours. Les traces masquées le restent et la sélection du combo **▧ Graphiques :** est conservée. Le fichier du parcours n'est pas modifié : utilisez `Ctrl+S` pour y ajouter définitivement les traces.
 
 Un écran de démarrage s'affiche brièvement pendant le chargement. Pour personnaliser le logo, placez un fichier `logo.png` (carré, idéalement 96 × 96 px ou plus) dans le dossier `gps_viewer/` (utilisé par les deux versions).
 
@@ -195,6 +195,8 @@ Cette boîte est masquable via **Paramétrage → Afficher distance parcourue / 
 ## 7. La barre de lecture « Suivre »
 
 La barre de lecture apparaît **automatiquement** en bas de la carte dès qu'une trace GPS est chargée.
+
+Pour libérer la carte, **Affichage → Cacher la barre de suivi du tracé** (`Ctrl+B`) ; l'entrée devient alors **Afficher la barre de suivi du tracé**. Cacher la barre met la lecture en pause.
 
 ### Contrôles
 
@@ -512,6 +514,7 @@ GPS Viewer  [mon_parcours.json]  Mon titre  — GPS03.txt
 | `Ctrl+D` | Activer / désactiver l'outil de mesure |
 | `Ctrl+G` | Naviguer vers des coordonnées / rechercher un lieu |
 | `F11` | Plein écran (carte seule) |
+| `Ctrl+B` | Afficher / cacher la barre de suivi du tracé |
 | `Ctrl+Shift+L` | Fenêtre « Données GPS reçues » (LoRa) |
 | `Ctrl+F` | Suivre la position LoRa Live (pendant la réception) |
 | `Ctrl+3` | Ouvrir / fermer la vue 3D |
@@ -541,6 +544,7 @@ Les tuiles cartographiques sont stockées dans `~/.cache/gps_viewer/tiles/`.
 |---------|---------|
 | `~/.config/gps_viewer/last_track.txt` | Chemin du dernier parcours ouvert |
 | `~/.config/gps_viewer/recent_tracks.json` | Liste des 10 derniers parcours utilisés |
+| `~/.config/gps_viewer/session.json` | Traces GPS affichées à la dernière fermeture |
 | `~/.config/gps_viewer/settings.json` | Préférences (épaisseur trace, opacité, tailles, marge auto-pan…) |
 | `~/.config/gps_viewer/layout.json` | Mise en page (taille fenêtre, position des séparateurs) |
 | `~/.cache/gps_viewer/tiles/` | Cache persistant des tuiles cartographiques |

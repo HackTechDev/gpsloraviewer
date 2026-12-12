@@ -57,6 +57,7 @@ public:
     void setTrackFilter(const GpsPtr &gps);       // nullptr = toutes visibles
     void toggleTrackVisible(const GpsPtr &gps);   // clic sur le nom dans une légende
     bool isTrackHidden(const GpsPtr &gps) const { return m_hiddenTracks.contains(gps); }
+    bool hasTrackFilter() const { return m_filterIdx != -1; }
     void setCursorTrack(const GpsPtr &gps) { m_gps = gps; }
     void updateCursor(int index);                 // -1 = masqué
     void centerOnPoint(int index);
@@ -75,6 +76,7 @@ public:
 
     // ── Outils ───────────────────────────────────────────────────────
     void toggleGrid(bool v);
+    void setPlayBarEnabled(bool on);              // barre « Suivre » affichée / cachée
     void toggleOverview(bool v);
     void toggleContours(bool v);
     void setMeasureMode(bool active);
@@ -275,6 +277,7 @@ private:
 
     // Lecture
     QWidget *m_playBar;
+    bool m_playBarEnabled = true;                 // choix du menu Affichage
     QPushButton *m_playBtn;
     QLabel *m_playLbl;
     QComboBox *m_playSpeedCombo;

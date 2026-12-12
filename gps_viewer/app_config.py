@@ -18,6 +18,7 @@ _RECENT_FILE      = _CONFIG_DIR / 'recent_tracks.json'
 _LAST_TRACK_FILE  = _CONFIG_DIR / 'last_track.txt'
 _SETTINGS_FILE    = _CONFIG_DIR / 'settings.json'
 _LAYOUT_FILE      = _CONFIG_DIR / 'layout.json'
+_SESSION_FILE     = _CONFIG_DIR / 'session.json'
 _MAX_RECENT       = 10
 
 _TRACKS_DIR     = Path(__file__).parent / 'tracks'
@@ -88,6 +89,23 @@ class PersistenceMixin:
                     self._charts_split.setSizes(d['splitter_charts'])
                 if 'splitter_v' in d:
                     self._vsplit.setSizes(d['splitter_v'])
+        except Exception:
+            pass
+
+    # ── Session (traces affichées à la fermeture) ────────────────────
+
+    def _read_session(self) -> dict:
+        try:
+            d = json.loads(_SESSION_FILE.read_text(encoding='utf-8'))
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    def _write_session(self, d: dict):
+        try:
+            _CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            _SESSION_FILE.write_text(
+                json.dumps(d, ensure_ascii=False, indent=2), encoding='utf-8')
         except Exception:
             pass
 

@@ -15,6 +15,7 @@ QString recentFile();
 QString lastTrackFile();
 QString settingsFile();
 QString layoutFile();
+QString sessionFile();
 QString tracksDir();        // gps_viewer/tracks (partagé avec la version Python)
 QString tracksImgDir();     // tracks/images
 QString tracksGpsDir();     // tracks/gps
@@ -43,6 +44,16 @@ struct Layout {
 };
 bool loadLayout(Layout &out);
 void saveLayout(const Layout &l);
+
+// Traces affichées à la fermeture, rechargées au lancement suivant
+struct Session {
+    QString trackJson;          // parcours actif à la fermeture
+    QStringList gpsFiles;
+    QList<int> hidden;          // index des traces masquées par la légende
+    int selection = -1;         // index du sélecteur « Graphiques » ; -1 = par défaut
+};
+bool loadSession(Session &out);
+void saveSession(const Session &s);
 
 QStringList loadRecent();
 void        saveRecent(const QStringList &files);

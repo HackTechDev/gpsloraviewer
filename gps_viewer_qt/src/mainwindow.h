@@ -28,7 +28,8 @@ class View3DWindow;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    MainWindow();
+    // restoreSession : recharge les traces affichées à la dernière fermeture
+    explicit MainWindow(bool restoreSession = true);
     ~MainWindow() override;
 
     void loadGps(const QString &filepath);            // ajoute une trace NMEA
@@ -56,7 +57,10 @@ private:
     void trackSaveAs();
     void editParcoursProps();
     void saveTrackJson();
-    void loadTrackJson();
+    void loadTrackJson(const QStringList &sessionGps = {});
+    QStringList loadGpsFiles(const QStringList &files);   // retourne les introuvables
+    void restoreLastSession();
+    void saveSession(const QString &liveFile);
     QString resolveMediaPath(const QString &p) const;
     void updateTrackTitle();
     void resetTrackCombo();
@@ -69,6 +73,7 @@ private:
     void showAllTracksCharts();
     void onLegendClicked(int index);
     void syncChartLegends();
+    void togglePlayBar();
 
     // Outils
     void open3dView();
@@ -130,8 +135,10 @@ private:
     QToolBar *m_tb;
     QToolButton *m_btnTiles, *m_btnColor;
     QAction *m_actMeas, *m_actPhoto, *m_actNote, *m_actLora, *m_actFollow, *m_actFollowMenu;
+    bool m_playBarShown = true;
+    QStringList m_missingGps;                     // traces introuvables au chargement
     QAction *m_trackSelAction, *m_trackSelSep;
-    QAction *m_actCursorInfo, *m_actFullscreen;
+    QAction *m_actCursorInfo, *m_actFullscreen, *m_actPlayBar;
     QLabel *m_lblLoraStatus, *m_lblTb;
     QComboBox *m_trackCombo;
     QMenu *m_recentMenu;

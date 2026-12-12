@@ -193,6 +193,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
         self._scrub_was_playing = False
         self._play_timer  = QTimer(self, interval=100)
         self._play_timer.timeout.connect(self._playback_tick)
+        self._play_bar_enabled = True   # choix du menu Affichage
         self._play_bar    = self._build_play_bar()
         self._play_bar.setVisible(False)
 
@@ -1206,6 +1207,13 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
             bh = self._play_bar.height()
             self._play_bar.setGeometry(0, self.height() - bh, self.width(), bh)
 
+    def set_play_bar_enabled(self, on: bool):
+        """Affiche / cache la barre « Suivre » (sans trace : au chargement)."""
+        self._play_bar_enabled = on
+        if not on:
+            self._play_btn.setChecked(False)   # pas de lecture sans bouton Pause
+        self._play_bar.setVisible(on and self._gps is not None)
+
     def _playback_toggle(self, checked: bool):
         if checked:
             if self._gps is None:
@@ -1308,7 +1316,7 @@ class MapCanvas(MeasureToolMixin, PhotoToolMixin, NoteToolMixin, LiveTrackMixin,
         self._play_scrubber.setRange(0, gps.count - 1)
         self._play_scrubber.setValue(0)
         self._play_scrubber.blockSignals(False)
-        self._play_bar.setVisible(True)
+        self._play_bar.setVisible(self._play_bar_enabled)
         bh = self._play_bar.height()
         self._play_bar.setGeometry(0, self.height() - bh, self.width(), bh)
 

@@ -265,6 +265,7 @@ dehors de `$HOME` reste enregistré en absolu.
 | Ctrl+D | Outil de mesure |
 | Ctrl+G | Naviguer vers des coordonnées / rechercher un lieu |
 | F11 | Plein écran (carte seule) |
+| Ctrl+B | Afficher / cacher la barre de suivi du tracé |
 | Ctrl+Shift+L | Fenêtre « Données GPS reçues » (LoRa) |
 | Ctrl+F | Suivre la position LoRa Live (pendant la réception) |
 | Ctrl+3 | Vue 3D |
@@ -277,6 +278,7 @@ dehors de `$HOME` reste enregistré en absolu.
 |---------|---------|
 | `~/.config/gps_viewer/last_track.txt` | Dernier fichier JSON ouvert |
 | `~/.config/gps_viewer/recent_tracks.json` | 10 derniers fichiers JSON |
+| `~/.config/gps_viewer/session.json` | Traces GPS affichées à la dernière fermeture |
 | `~/.config/gps_viewer/settings.json` | Préférences |
 | `~/.config/gps_viewer/layout.json` | Mise en page (si « mémoriser la mise en page » est coché) |
 | `~/.cache/gps_viewer/tiles/` | Cache persistant des tuiles |
