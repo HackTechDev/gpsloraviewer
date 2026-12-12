@@ -217,7 +217,7 @@ La barre d'état (bas de fenêtre) et la barre d'outils (haut) affichent égalem
 - Bouton bascule `◎ LoRa Live` dans la barre d'outils : démarre / arrête la réception GPS en direct via un récepteur LoRa branché en USB, sans passer par un fichier intermédiaire
 - Boîte de dialogue de connexion : port série (détection automatique `/dev/ttyUSB*` / `/dev/ttyACM*`, saisie manuelle possible) et vitesse (9600 à 115 200 bauds)
 - Trames reconnues : `$GPGGA`/`$GNGGA` et `$GPRMC`/`$GNRMC`, checksum vérifié avant écriture sur disque
-- **Fenêtre « Données GPS reçues »** (`lora_monitor.py`, ouverte au démarrage de la réception, **Outils → Données GPS reçues (LoRa)…** / `Ctrl+Shift+L`) : petite fenêtre flottante non modale montrant l'âge de la dernière trame (code couleur selon la période d'émission de 10 s), l'état du fix GPS, la dernière position décodée (heure/date UTC, lat/lon, vitesse, cap, altitude/satellites/HDOP si GGA) — y compris les trames sans fix, pour vérifier la liaison radio avant d'avoir une position —, le RSSI et le numéro de paquet (lignes `#` du récepteur) avec appréciation bon/moyen/faible, les compteurs de trames (valides, avec fix, rejetées) et les 200 dernières lignes brutes ; la fermer n'arrête pas la réception
+- **Fenêtre « Données GPS reçues »** (`lora_monitor.py`, ouverte au démarrage de la réception, **Outils → Données GPS reçues (LoRa)…** / `Ctrl+Shift+L`) : petite fenêtre flottante non modale montrant l'âge de la dernière trame (code couleur selon la période d'émission, 10 s par défaut, réglable dans **Préférences → LoRa Live**), l'état du fix GPS, la dernière position décodée (heure/date UTC, lat/lon, vitesse, cap, altitude/satellites/HDOP si GGA) — y compris les trames sans fix, pour vérifier la liaison radio avant d'avoir une position —, le RSSI et le numéro de paquet (lignes `#` du récepteur) avec appréciation bon/moyen/faible, les compteurs de trames (valides, avec fix, rejetées) et les 200 dernières lignes brutes ; la fermer n'arrête pas la réception
 - **Panneau Log LoRa Live** (sous les graphiques) : historique des 500 dernières positions reçues (heure, latitude, longitude, altitude, satellites, HDOP), bouton **Vider**
 - **Visualisation du déplacement en temps réel** (`map_live.py`) : la trace s'allonge à chaque réception ; le marqueur **glisse** en 1 s de l'ancienne position vers la nouvelle (animation par *blitting* : seuls les éléments live sont redessinés, ~25 images/s sans rendu complet de la carte) et devient une **flèche orientée dans le sens de la marche** dès le 2ᵉ point (cap conservé si le déplacement est < 5 m, bruit GPS) ; étiquette **vitesse** (calculée entre deux réceptions) et **heure UTC** du dernier point
 - **Suivi de la position** : bouton `➤ Suivre position` (barre d'outils, visible pendant LoRa Live) ; la carte se recentre quand le mobile sort des 60 % centraux de la vue ; désactivé automatiquement quand on déplace la carte à la main, recocher le bouton recentre sur la dernière position ; au premier point reçu, zoom sur la position (~1 km) si la vue est plus large que 5 km
@@ -308,6 +308,12 @@ Boîte de dialogue avec **application immédiate** de chaque paramètre :
 | Taille croix photo | 16 px | Taille de la croix rouge marquant chaque photo |
 | Taille curseur rouge | 12 px | Diamètre du point rouge se déplaçant sur la trace |
 | Marge auto-pan | 0 px | Distance au bord (en pixels) déclenchant le recentrage automatique pendant la lecture (0 = recentrage dès que le curseur sort de la vue) |
+
+**LoRa Live**
+
+| Paramètre | Valeur par défaut | Description |
+|-----------|-------------------|-------------|
+| Période de réception | 10 s | Intervalle attendu entre deux trames de l'émetteur terrain (`LORA_INTERVAL_MS`) ; seuils de couleur de l'âge de la dernière trame dans la fenêtre « Données GPS reçues » (orange au-delà de 1,5 ×, rouge au-delà de 3 ×) |
 
 **Général**
 

@@ -2,6 +2,8 @@
 #include "loramonitor.h"
 #include "loracommon.h"
 
+#include <algorithm>
+
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -118,6 +120,12 @@ void LoraMonitorWindow::receptionStopped()
     refreshAge();
 }
 
+void LoraMonitorWindow::setPeriod(int seconds)
+{
+    m_periodS = std::max(1, seconds);
+    refreshAge();
+}
+
 void LoraMonitorWindow::onLine(const QString &line, bool valid)
 {
     m_lastRx.start();
@@ -210,8 +218,8 @@ void LoraMonitorWindow::refreshAge()
         return;
     }
     const double age = m_lastRx.elapsed() / 1000.0;
-    const char *color = age <= LORA_PERIOD_S * 1.5 ? C_OK : age <= LORA_PERIOD_S * 3 ? C_WARN : C_BAD;
+    const char *color = age <= m_periodS * 1.5 ? C_OK : age <= m_periodS * 3 ? C_WARN : C_BAD;
     m_age->setText(QStringLiteral("<span style=\"color:%1\">Dernière trame il y a %2 s</span>"
                                   "  (émission toutes les %3 s)")
-                       .arg(color).arg(age, 0, 'f', 0).arg(LORA_PERIOD_S));
+                       .arg(color).arg(age, 0, 'f', 0).arg(m_periodS));
 }

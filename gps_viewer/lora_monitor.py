@@ -19,8 +19,9 @@ from PyQt5.QtWidgets import (QFormLayout, QGroupBox, QHBoxLayout, QLabel,
 from gps_nmea import decode_nmea_fields
 from lora_common import parse_rssi_line, rssi_quality
 
-# L'émetteur terrain transmet une trame toutes les 10 s (gps_lora_logger.ino)
-_PERIOD_S   = 10
+# Période d'émission par défaut de l'émetteur terrain (gps_lora_logger.ino,
+# LORA_INTERVAL_MS) ; réglable dans Paramétrage → Préférences → LoRa Live
+DEFAULT_PERIOD_S = 10
 _MAX_LINES  = 200
 _C_OK, _C_WARN, _C_BAD, _C_IDLE = '#27ae60', '#e67e22', '#c0392b', '#7f8c8d'
 
@@ -47,6 +48,7 @@ class LoraMonitorWindow(QWidget):
         self.resize(420, 680)
         self._last_rx: float | None = None   # time.monotonic() dernière ligne
         self._active = False
+        self._period_s = DEFAULT_PERIOD_S
         self._build()
         self._age_timer = QTimer(self, interval=1000)
         self._age_timer.timeout.connect(self._refresh_age)
@@ -132,6 +134,11 @@ class LoraMonitorWindow(QWidget):
         self._lbl_fix.setText('')
         self._lbl_rssi.setText('—')
         self._refresh_counts()
+        self._refresh_age()
+
+    def set_period(self, seconds: int):
+        """Période d'émission attendue (s) : seuils de couleur de l'âge."""
+        self._period_s = max(1, int(seconds))
         self._refresh_age()
 
     def reception_started(self, port: str, baud: int):
@@ -228,8 +235,9 @@ class LoraMonitorWindow(QWidget):
                                   'En attente de la première trame…</span>')
             return
         age = time.monotonic() - self._last_rx
-        color = (_C_OK if age <= _PERIOD_S * 1.5
-                 else _C_WARN if age <= _PERIOD_S * 3 else _C_BAD)
+        period = self._period_s
+        color = (_C_OK if age <= period * 1.5
+                 else _C_WARN if age <= period * 3 else _C_BAD)
         self._lbl_age.setText(f'<span style="color:{color}">'
                               f'Dernière trame il y a {age:.0f} s</span>'
-                              f'  (émission toutes les {_PERIOD_S} s)')
+                              f'  (émission toutes les {period} s)')

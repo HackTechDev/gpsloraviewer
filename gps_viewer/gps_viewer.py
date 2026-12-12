@@ -37,7 +37,7 @@ from stats_panel import StatsPanel
 from dialogs import (CoordDialog, ParcoursPropDialog,
                      SettingsDialog, LoraConnectDialog)
 from lora_thread import LoraThread, default_lora_output_path
-from lora_monitor import LoraMonitorWindow
+from lora_monitor import LoraMonitorWindow, DEFAULT_PERIOD_S as DEFAULT_LORA_PERIOD_S
 from view_3d import View3DWindow
 from app_menus import MenusMixin
 from app_annotations import AnnotationsMixin
@@ -99,6 +99,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         self._pref_cursor_dot:      int   = 12
         self._pref_autopan_margin:  int   = 0
         self._pref_remember_layout: bool  = False
+        self._pref_lora_period:     int   = DEFAULT_LORA_PERIOD_S
         self._current_track_path: Path = self._resolve_startup_track()
         # ── État réception LoRa live ─────────────────────────────────
         self._lora_thread:      'LoraThread | None' = None
@@ -506,6 +507,10 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
             self._map.set_autopan_margin(value)
         elif key == 'remember_layout':
             self._pref_remember_layout = value
+        elif key == 'lora_period':
+            self._pref_lora_period = value
+            if self._lora_monitor is not None:
+                self._lora_monitor.set_period(value)
 
     def _on_prefs(self):
         dlg = SettingsDialog(
@@ -517,6 +522,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
             cursor_dot      = self._pref_cursor_dot,
             autopan_margin  = self._pref_autopan_margin,
             remember_layout = self._pref_remember_layout,
+            lora_period     = self._pref_lora_period,
             on_changed      = self._on_pref_changed,
         )
         dlg.exec_()
@@ -1110,6 +1116,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         """Affiche (en la créant au besoin) la fenêtre des données GPS reçues."""
         if self._lora_monitor is None:
             self._lora_monitor = LoraMonitorWindow(self)
+            self._lora_monitor.set_period(self._pref_lora_period)
             # En haut à droite de la fenêtre principale
             geo = self.frameGeometry()
             self._lora_monitor.move(

@@ -787,6 +787,8 @@ void MainWindow::onPrefs()
     SettingsDialog dlg(m_settings, [this](const cfg::Settings &s) {
         m_settings = s;                           // application immédiate
         applySettingsToMap();
+        if (m_loraMonitor)
+            m_loraMonitor->setPeriod(m_settings.loraPeriodS);
     }, this);
     dlg.exec();
     cfg::saveSettings(m_settings);
@@ -1372,6 +1374,7 @@ LoraMonitorWindow *MainWindow::showLoraMonitor()
 {
     if (!m_loraMonitor) {
         m_loraMonitor = new LoraMonitorWindow(this);
+        m_loraMonitor->setPeriod(m_settings.loraPeriodS);
         // En haut à droite de la fenêtre principale
         const QRect geo = frameGeometry();
         m_loraMonitor->move(std::max(geo.left(), geo.right() - m_loraMonitor->width() - 40), geo.top() + 90);

@@ -527,6 +527,7 @@ class SettingsDialog(QDialog):
                  cursor_dot: int        = 12,
                  autopan_margin: int    = 0,
                  remember_layout: bool  = False,
+                 lora_period: int       = 10,
                  on_changed=None):
         super().__init__(parent)
         self.setWindowTitle('Préférences')
@@ -596,6 +597,26 @@ class SettingsDialog(QDialog):
 
         layout.addWidget(grp_map)
 
+        # ── Groupe LoRa Live ─────────────────────────────────────────
+        grp_lora = QGroupBox('LoRa Live')
+        form_lora = QFormLayout(grp_lora)
+        form_lora.setSpacing(8)
+
+        self._sb_lora_period = QSpinBox()
+        self._sb_lora_period.setRange(1, 3600)
+        self._sb_lora_period.setSuffix(' s')
+        self._sb_lora_period.setToolTip(
+            "Intervalle entre deux trames envoyées par l'émetteur terrain\n"
+            '(LORA_INTERVAL_MS de gps_lora_logger.ino, 10 s par défaut).\n'
+            "Fenêtre « Données GPS reçues » : l'âge de la dernière trame\n"
+            "passe à l'orange au-delà de 1,5 × cette période, au rouge au-delà de 3 ×.")
+        self._sb_lora_period.setValue(lora_period)
+        self._sb_lora_period.valueChanged.connect(
+            lambda v: self._emit('lora_period', v))
+        form_lora.addRow('Période de réception :', self._sb_lora_period)
+
+        layout.addWidget(grp_lora)
+
         # ── Groupe Général ───────────────────────────────────────────
         grp_gen = QGroupBox('Général')
         form_gen = QFormLayout(grp_gen)
@@ -643,6 +664,10 @@ class SettingsDialog(QDialog):
     @property
     def remember_layout(self) -> bool:
         return self._chk_layout.isChecked()
+
+    @property
+    def lora_period(self) -> int:
+        return self._sb_lora_period.value()
 
     # ── Interne ─────────────────────────────────────────────────────
 

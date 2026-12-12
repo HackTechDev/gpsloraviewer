@@ -46,6 +46,7 @@ class PersistenceMixin:
                 self._pref_cursor_dot      = int(d.get('cursor_dot',        self._pref_cursor_dot))
                 self._pref_autopan_margin  = int(d.get('autopan_margin',    self._pref_autopan_margin))
                 self._pref_remember_layout = bool(d.get('remember_layout',  self._pref_remember_layout))
+                self._pref_lora_period     = max(1, int(d.get('lora_period_s', self._pref_lora_period)))
         except Exception:
             pass
 
@@ -59,6 +60,7 @@ class PersistenceMixin:
             'cursor_dot':      self._pref_cursor_dot,
             'autopan_margin':  self._pref_autopan_margin,
             'remember_layout': self._pref_remember_layout,
+            'lora_period_s':   self._pref_lora_period,
         }
         _SETTINGS_FILE.write_text(json.dumps(d, indent=2), encoding='utf-8')
 

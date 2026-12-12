@@ -31,6 +31,7 @@ struct Settings {
     int    cursorDot      = 12;
     int    autopanMargin  = 0;
     bool   rememberLayout = false;
+    int    loraPeriodS    = 10;   // période d'émission LoRa attendue (s), voir ARDUINO.md
 };
 
 Settings loadSettings();

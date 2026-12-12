@@ -459,6 +459,12 @@ La boîte de dialogue Préférences applique chaque modification **immédiatemen
 | Taille curseur rouge | 12 px | Diamètre du point rouge se déplaçant sur la trace |
 | Marge auto-pan | 0 px | Distance au bord déclenchant le recentrage automatique pendant la lecture (0 = seulement quand le curseur sort de la vue) |
 
+**Paramètre LoRa Live**
+
+| Paramètre | Défaut | Description |
+|-----------|--------|-------------|
+| Période de réception | 10 s | Intervalle attendu entre deux trames de l'émetteur terrain (`LORA_INTERVAL_MS` du firmware, voir [ARDUINO.md](ARDUINO.md)). Sert au code couleur « Dernière trame il y a … s » de la fenêtre « Données GPS reçues » : vert jusqu'à 1,5 × la période, orange jusqu'à 3 ×, rouge au-delà |
+
 **Paramètre Général**
 
 | Paramètre | Description |
@@ -605,7 +611,7 @@ interface**, sans fichier intermédiaire.
 
 Au démarrage de la réception, une petite fenêtre flottante **Données GPS reçues** s'ouvre en haut à droite. Elle montre en direct ce qu'envoie le récepteur, **même quand le GPS n'a pas encore de fix** : c'est le moyen de vérifier que la liaison radio fonctionne avant que les positions n'apparaissent sur la carte.
 
-- **État** : port utilisé, temps écoulé depuis la dernière trame (vert tant qu'il reste proche de la période d'émission de 10 s, orange puis rouge si les trames n'arrivent plus) et état du **fix GPS** (valide, ou « pas de fix — l'émetteur attend les satellites »).
+- **État** : port utilisé, temps écoulé depuis la dernière trame (vert tant qu'il reste proche de la période d'émission — 10 s par défaut, réglable dans **Préférences → LoRa Live** —, orange puis rouge si les trames n'arrivent plus) et état du **fix GPS** (valide, ou « pas de fix — l'émetteur attend les satellites »).
 - **Dernière position décodée** : heure et date UTC, latitude, longitude, vitesse, cap ; altitude, satellites et HDOP si des trames GGA sont reçues. Sans fix, les champs de position affichent `—` plutôt qu'une ancienne position.
 - **Liaison radio** : RSSI du dernier paquet (bon ≥ −90 dBm, moyen jusqu'à −110 dBm, faible en dessous) et numéro de paquet, lus sur les lignes de diagnostic `#` du récepteur ; compteurs de trames NMEA valides, avec fix et rejetées (checksum invalide).
 - **Trames brutes reçues** : les 200 dernières lignes, diagnostics compris ; les trames corrompues sont marquées `✕`. Bouton **Vider**.

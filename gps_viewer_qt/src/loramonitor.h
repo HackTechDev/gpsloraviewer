@@ -13,9 +13,9 @@
 class QLabel;
 class QPlainTextEdit;
 
-// L'émetteur terrain transmet une trame toutes les 10 s (gps_lora_logger.ino,
-// LORA_INTERVAL_MS) — à garder en phase, voir ARDUINO.md
-constexpr int LORA_PERIOD_S = 10;
+// Période d'émission par défaut de l'émetteur terrain (gps_lora_logger.ino,
+// LORA_INTERVAL_MS) ; réglable dans Paramétrage → Préférences → LoRa Live
+constexpr int LORA_DEFAULT_PERIOD_S = 10;
 
 class LoraMonitorWindow : public QWidget {
     Q_OBJECT
@@ -24,6 +24,7 @@ public:
     void reset();
     void receptionStarted(const QString &port, int baud);
     void receptionStopped();
+    void setPeriod(int seconds);   // période d'émission attendue (seuils de couleur)
 
 public slots:
     void onLine(const QString &line, bool valid);
@@ -41,6 +42,7 @@ private:
     QElapsedTimer m_lastRx;
     bool m_hasRx = false;
     bool m_active = false;
+    int m_periodS = LORA_DEFAULT_PERIOD_S;
     QString m_portDesc;
     int m_nLines = 0, m_nNmea = 0, m_nBad = 0, m_nFix = 0;
     int m_rssiPkt = 0, m_rssi = 0;

@@ -495,6 +495,22 @@ SettingsDialog::SettingsDialog(const cfg::Settings &s, std::function<void(const 
     form->addRow(QStringLiteral("Marge auto-pan :"), ap);
     layout->addWidget(grpMap);
 
+    auto *grpLora = new QGroupBox(QStringLiteral("LoRa Live"));
+    auto *formLora = new QFormLayout(grpLora);
+    formLora->setSpacing(8);
+    auto *lp = new QSpinBox;
+    lp->setRange(1, 3600);
+    lp->setSuffix(QStringLiteral(" s"));
+    lp->setToolTip(QStringLiteral(
+        "Intervalle entre deux trames envoyées par l'émetteur terrain\n"
+        "(LORA_INTERVAL_MS de gps_lora_logger.ino, 10 s par défaut).\n"
+        "Fenêtre « Données GPS reçues » : l'âge de la dernière trame\n"
+        "passe à l'orange au-delà de 1,5 × cette période, au rouge au-delà de 3 ×."));
+    lp->setValue(s.loraPeriodS);
+    connect(lp, &QSpinBox::valueChanged, this, [this](int v) { m_s.loraPeriodS = v; emitChange(); });
+    formLora->addRow(QStringLiteral("Période de réception :"), lp);
+    layout->addWidget(grpLora);
+
     auto *grpGen = new QGroupBox(QStringLiteral("Général"));
     auto *formGen = new QFormLayout(grpGen);
     auto *chk = new QCheckBox(QStringLiteral("Mémoriser la mise en page"));

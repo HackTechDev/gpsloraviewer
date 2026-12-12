@@ -1,6 +1,8 @@
 // appconfig.cpp — voir appconfig.h
 #include "appconfig.h"
 
+#include <algorithm>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -64,6 +66,7 @@ Settings loadSettings()
     s.cursorDot      = d.value("cursor_dot").toInt(s.cursorDot);
     s.autopanMargin  = d.value("autopan_margin").toInt(s.autopanMargin);
     s.rememberLayout = d.value("remember_layout").toBool(s.rememberLayout);
+    s.loraPeriodS    = std::max(1, d.value("lora_period_s").toInt(s.loraPeriodS));
     return s;
 }
 
@@ -77,6 +80,7 @@ void saveSettings(const Settings &s)
         {"cursor_dot",      s.cursorDot},
         {"autopan_margin",  s.autopanMargin},
         {"remember_layout", s.rememberLayout},
+        {"lora_period_s",   s.loraPeriodS},
     };
     writeBytes(settingsFile(), QJsonDocument(d).toJson(QJsonDocument::Indented));
 }

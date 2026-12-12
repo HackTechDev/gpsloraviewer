@@ -29,11 +29,10 @@ après le dernier envoi.
    ```
    Mettre aussi à jour le commentaire au-dessus (lignes 61-64), qui justifie
    la valeur par le taux d'occupation du canal.
-2. Dans `gps_viewer/lora_monitor.py`, mettre `_PERIOD_S` à la même valeur en
-   secondes :
-   ```python
-   _PERIOD_S   = 5
-   ```
+2. Dans GPS Viewer, **Paramétrage → Préférences… → LoRa Live**, régler
+   **Période de réception** à la même valeur en secondes (ici 5 s). Le réglage
+   est enregistré dans `~/.config/gps_viewer/settings.json` (clé
+   `lora_period_s`) et partagé par les versions Python et C++ / Qt.
    La fenêtre « Données GPS reçues » s'en sert pour colorer « Dernière trame
    il y a … s » (vert jusqu'à 1,5 × la période, orange jusqu'à 3 ×, rouge
    au-delà). Si on l'oublie, l'indicateur passe à l'orange trop tard (ou trop
