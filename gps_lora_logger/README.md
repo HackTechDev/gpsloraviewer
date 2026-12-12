@@ -33,7 +33,19 @@ Système de suivi GPS en deux parties :
 | Bibliothèque | Auteur | Installation |
 |---|---|---|
 | SdFat | Bill Greiman | Arduino Library Manager |
-| RadioHead | Mike McCaulay | Arduino Library Manager |
+| RadioHead (Grove LoRa) | Mike McCauley / Seeed | Version patchée fournie dans `lib/Grove_LoRa_Radio/` (voir ci-dessous) |
+
+> **Ne pas installer la bibliothèque Grove LoRa depuis le Library Manager** : la version originale
+> (`Grove_-_LoRa_Radio_433MHz_868MHz`) ne compile pas sur AVR (Uno/Nano), `stdatomic.h` étant
+> incompatible avec avr-g++ en mode C++. Copier la version corrigée de ce dépôt :
+>
+> ```bash
+> cp -r gps_lora_logger/lib/Grove_LoRa_Radio \
+>       ~/Arduino/libraries/Grove_-_LoRa_Radio_433MHz_868MHz
+> ```
+>
+> Correctif appliqué (`RadioHead.h`, ligne ~818) : garde `#elif defined(__AVR__)` utilisant
+> `<util/atomic.h>` (avr-libc) au lieu de `<stdatomic.h>`.
 
 ## Câblage
 
@@ -107,12 +119,13 @@ Dans `gps_lora_logger.ino` :
 
 | LoRa | Arduino |
 |------|---------|
-| TX | Pin 10 (RX) |
-| RX | Pin 11 (TX) |
+| TX | Pin 5 (RX) — connecteur Grove D5, fil jaune |
+| RX | Pin 6 (TX) — connecteur Grove D5, fil blanc |
 | VCC | 3.3 V |
 | GND | GND |
 
-> Les pins 10 et 11 sont libres sur un Arduino dédié récepteur (pas de SD).
+> Brochage défini par `SoftwareSerial SSerial(5, 6)` dans `rf95_server.ino`. Le récepteur utilise
+> la même bibliothèque RadioHead patchée que l'émetteur.
 
 ### Paramètre configurable
 
