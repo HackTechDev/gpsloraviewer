@@ -32,6 +32,8 @@
  *   SD SCK  --> pin 13
  *
  * ── LED_BUILTIN (pin 13) ─────────────────────────────────────────────
+ *   Indicatif seulement : sur Uno/Nano, la pin 13 est aussi l'horloge SPI
+ *   de la carte SD, dont l'activité peut masquer ces états.
  *   Clignote rapidement : initialisation en cours
  *   Clignote lentement  : enregistrement SD OK
  *   Allumée en continu  : erreur SD fatale
@@ -65,13 +67,17 @@
 // ── Paramètres LoRa ──────────────────────────────────────────────────
 #define LORA_RX_PIN      5
 #define LORA_TX_PIN      6
-#define LORA_BAUD        9600
+#define LORA_BAUD        57600   // imposé par la bibliothèque (RHUartDriver::init)
 #define LORA_FREQ        434.0   // MHz — bande EU433, Grove Ra-02 (SX1278)
-// Intervalle minimum entre deux envois LoRa (ms).
-// SF7, BW=125 kHz : airtime ≈ 70 ms pour ~75 octets.
-// Duty cycle EU433 1 % → 70 ms on = 7 s off minimum.
-// On prend 10 s pour rester largement dans les limites.
+// Période d'envoi LoRa (ms), mesurée de début d'envoi à début d'envoi.
+// SF7, BW=125 kHz : airtime ≈ 140 ms pour une $GPRMC de 72 octets,
+// soit un canal occupé ≈ 1,4 % du temps à 10 s.
+// Limites réglementaires : voir ARDUINO.md.
 #define LORA_INTERVAL_MS 10000UL
+// Les $GPRMC arrivent chaque seconde, à quelques dizaines de ms près :
+// sans cette marge, celle attendue à 10 s est souvent jugée trop tôt et
+// l'envoi glisse à 11 s. Une demi-période du GPS.
+#define LORA_MARGIN_MS   500UL
 // Attente maximale de la fin d'un envoi (à augmenter si on passe à un SF
 // plus élevé), et nombre d'échecs de suite avant de passer en SD seul.
 #define LORA_TX_TIMEOUT_MS 500
@@ -148,7 +154,8 @@ static void sendLoRa(const char* buf, uint8_t len) {
     if (!loraOk) return;
 
     uint32_t now = millis();
-    if (now - lastLoraSend < LORA_INTERVAL_MS) return;
+    if (now - lastLoraSend + LORA_MARGIN_MS < LORA_INTERVAL_MS) return;
+    lastLoraSend = now;
 
     loraSerial.listen();
     rf95.send((uint8_t*)buf, len);
@@ -162,7 +169,6 @@ static void sendLoRa(const char* buf, uint8_t len) {
             Serial.println(F("LoRa ne repond plus : mode SD seul"));
         }
     }
-    lastLoraSend = millis();
 
     // Retour immédiat sur le GPS pour ne pas manquer les trames suivantes
     gpsSerial.listen();

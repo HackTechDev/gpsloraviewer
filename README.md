@@ -146,10 +146,10 @@ L'essentiel de ces cas est repris en C++ (QtTest) : `./buildGPSLoRaQt.sh --test`
 > **Correctif appliqué** (`RadioHead.h`, ligne ~818) : ajout d'une garde `#elif defined(__AVR__)` pour utiliser `<util/atomic.h>` (avr-libc) au lieu de `<stdatomic.h>` (C11, non supporté par avr-g++ en mode C++).
 
 - Enregistre **toutes** les trames NMEA sur SD (`GPS00.txt` → `GPS99.txt`)
-- Transmet les trames `$GPRMC` via LoRa toutes les **10 s** — SF7 (défaut RadioHead), airtime ~70 ms, duty cycle EU433 < 1 % ; pour changer cette période (`LORA_INTERVAL_MS`), voir [ARDUINO.md](ARDUINO.md)
+- Transmet les trames `$GPRMC` via LoRa toutes les **10 s** — SF7 (défaut RadioHead), airtime ~140 ms, canal occupé ~1,4 % du temps ; pour changer cette période (`LORA_INTERVAL_MS`), voir [ARDUINO.md](ARDUINO.md)
 - Fonctionne en mode SD seul si le module LoRa est absent
 
-**LED (pin 13) :** clignote rapidement (init) · lentement (OK) · fixe (erreur SD)
+**LED (pin 13) :** clignote rapidement (init) · lentement (OK) · fixe (erreur SD) — indicatif : la pin 13 est aussi l'horloge SPI de la carte SD
 
 ### Récepteur base — `recepteur_lora_usb/recepteur_lora_usb.ino`
 

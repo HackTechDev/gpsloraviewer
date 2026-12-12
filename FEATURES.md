@@ -373,10 +373,10 @@ Différences de comportement : voir [gps_viewer_qt/README.md](gps_viewer_qt/READ
 - Synchronisation SD une fois par seconde, entre deux salves du GPS, pour éviter les pertes en cas de coupure
 - **Transmission LoRa** : envoi des trames `$GPRMC`/`$GNRMC` via RadioHead RH_RF95 (SoftwareSerial pins 5/6, 434 MHz, SF7)
   - Portée estimée : 2–5 km (SF7, BW=125 kHz, 13 dBm)
-  - Rate limiting 10 s entre deux envois — airtime ~70 ms, duty cycle EU433 < 1 %
+  - Un envoi toutes les 10 s — airtime ~140 ms, canal occupé ~1,4 % du temps (limites réglementaires : voir [ARDUINO.md](ARDUINO.md))
   - Filtrage : seules les trames de position sont transmises, toutes sont écrites sur SD
   - Dégradation gracieuse : si le module LoRa est absent, l'enregistrement SD continue normalement
-- Indicateur LED : clignotement rapide (init), lent (enregistrement OK), fixe (erreur SD)
+- Indicateur LED : clignotement rapide (init), lent (enregistrement OK), fixe (erreur SD) ; indicatif, car la pin 13 est aussi l'horloge SPI de la carte SD
 - Écho des trames sur le port série USB pour surveillance en temps réel
 
 ### Récepteur base (`recepteur_lora_usb/recepteur_lora_usb.ino`)
@@ -384,7 +384,7 @@ Différences de comportement : voir [gps_viewer_qt/README.md](gps_viewer_qt/READ
 - À flasher sur un **Arduino dédié** (distinct de l'émetteur terrain)
 - Reçoit les trames LoRa et les relaie vers le port Serial USB (115200 baud)
 - Validation minimale : seuls les paquets commençant par `$` sont relayés
-- Affiche le RSSI et un compteur de paquets sur des lignes `#` (ignorées par les parseurs NMEA)
+- Affiche le RSSI (corrigé pour la bande 433 MHz) et un compteur de paquets sur des lignes `#` (ignorées par les parseurs NMEA)
 - Compatible multi-plateformes : AVR, RP2040, ESP32, SAMD, STM32, nRF52840
 - Indicateur LED : flash 50 ms à chaque trame reçue
 - **Câblage AVR** : connecteur Grove D5 — LoRa TX → pin 5 (fil jaune), LoRa RX → pin 6 (fil blanc)

@@ -99,7 +99,8 @@ Dans `emetteur_gps_lora.ino` :
 | `LORA_RX_PIN` | 5 | Pin RX du module LoRa |
 | `LORA_TX_PIN` | 6 | Pin TX du module LoRa |
 | `LORA_FREQ` | 434.0 | Fréquence LoRa (MHz) |
-| `LORA_INTERVAL_MS` | 10000 | Intervalle minimum entre deux envois LoRa (ms) |
+| `LORA_INTERVAL_MS` | 10000 | Période d'envoi LoRa (ms) |
+| `LORA_MARGIN_MS` | 500 | Tolérance sur la période, pour ne pas manquer la trame attendue (ms) |
 | `LORA_TX_TIMEOUT_MS` | 500 | Attente maximale de la fin d'un envoi (à augmenter si SF plus élevé) |
 | `LORA_MAX_FAILS` | 3 | Échecs d'envoi de suite avant de passer en mode SD seul |
 
@@ -111,10 +112,13 @@ Dans `emetteur_gps_lora.ino` :
 | Clignote lentement | Enregistrement SD OK |
 | Allumée en continu | Erreur SD fatale |
 
+> Indicatif seulement : sur Uno/Nano, la pin 13 est aussi l'horloge SPI de la carte SD, dont l'activité
+> peut masquer ces états. Le moniteur série (115200 bauds) est plus fiable.
+
 ## Notes
 
-- **Duty cycle LoRa** : la fréquence 434 MHz est soumise à la règlementation EU (1 % duty cycle). L'intervalle de 10 s garantit le respect de cette limite pour des trames GPRMC de ~70 octets.
-- **Deux SoftwareSerial sur AVR** : une seule instance peut écouter à la fois. Pendant l'envoi LoRa (~100 ms), les octets GPS entrants sont perdus. Cela est acceptable car le GPS émet à 1 Hz et les envois LoRa sont espacés de 10 s.
+- **Occupation du canal LoRa** : un envoi dure environ 140 ms (SF7, trame `$GPRMC` de 72 octets), soit ~1,4 % du temps à une période de 10 s. Limites réglementaires et puissance d'émission : voir [ARDUINO.md](../ARDUINO.md).
+- **Deux SoftwareSerial sur AVR** : une seule instance peut écouter à la fois. Pendant l'envoi LoRa (~150 à 200 ms), l'Arduino n'entend plus le GPS. L'envoi suit la `$GPRMC`, dernière trame de la salve, et tombe donc normalement dans le silence du GPS.
 - **Dégradation gracieuse** : si le module LoRa ne répond pas au démarrage, le sketch continue en mode SD seul. De même s'il cesse de répondre en cours de route : après 3 envois sans réponse, l'émission est abandonnée jusqu'au prochain redémarrage et l'enregistrement SD continue.
 
 ---
@@ -140,6 +144,7 @@ Dans `emetteur_gps_lora.ino` :
 | Constante | Valeur | Description |
 |-----------|--------|-------------|
 | `LORA_FREQ` | 434.0 | Doit être identique à l'émetteur |
+| `RSSI_CORRECTION_DB` | -27 | Correction du RSSI de la bibliothèque : -27 en 433 MHz, -20 en 868/915 MHz (voir [ARDUINO.md](../ARDUINO.md)) |
 
 ### Format de sortie Serial USB (115200 baud)
 
@@ -147,9 +152,9 @@ Dans `emetteur_gps_lora.ino` :
 # GPS LoRa Receiver — en attente de trames...
 # LoRa OK @ 434.00 MHz
 $GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A
-# [1] RSSI: -67 dBm
+# [1] RSSI: -94 dBm
 $GPRMC,123529,A,4807.045,N,01131.012,E,021.9,084.4,230394,003.1,W*6B
-# [2] RSSI: -68 dBm
+# [2] RSSI: -95 dBm
 ```
 
 Les lignes `#` sont des diagnostics ; un parseur NMEA standard les ignore.

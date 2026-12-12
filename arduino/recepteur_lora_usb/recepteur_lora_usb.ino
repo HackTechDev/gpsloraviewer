@@ -76,6 +76,11 @@
 // ── Paramètres LoRa ──────────────────────────────────────────────────
 #define LORA_FREQ  434.0   // MHz — bande EU433, Grove Ra-02 (SX1278)
 
+// La bibliothèque calcule « registre - 137 ». Pour un SX1276/77/78/79 en
+// bande basse (< 525 MHz), la formule de Semtech est « registre - 164 »
+// (« registre - 157 » en 868/915 MHz : mettre alors -20).
+#define RSSI_CORRECTION_DB  (-27)
+
 // ─────────────────────────────────────────────────────────────────────
 
 uint32_t packetCount = 0;
@@ -127,7 +132,7 @@ void loop() {
     ShowSerial.print(F("# ["));
     ShowSerial.print(packetCount);
     ShowSerial.print(F("] RSSI: "));
-    ShowSerial.print(rf95.lastRssi());
+    ShowSerial.print((int)rf95.lastRssi() + RSSI_CORRECTION_DB);
     ShowSerial.println(F(" dBm"));
 
     // Clignotement LED à chaque trame reçue
