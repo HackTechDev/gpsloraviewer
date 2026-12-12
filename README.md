@@ -56,7 +56,7 @@ gpsloraviewer/
 ├── runLoRaReceiver.sh             # Lanceur du récepteur LoRa en ligne de commande
 ├── requirements.txt               # Dépendances Python
 ├── requirements-dev.txt           # + pytest, pour lancer les tests
-├── ARDUINO.md                     # Réglages des firmwares Arduino (période d'émission LoRa…)
+├── ARDUINO.md                     # Installation de l'IDE Arduino, réglages des firmwares
 ├── FEATURES.md                    # Description détaillée des fonctionnalités
 ├── IMPROVEMENTS.md                # Pistes d'amélioration
 ├── TUTORIAL.md                    # Didacticiel pas à pas

@@ -19,3 +19,6 @@ claude_task.md
 
 # Traces GPS personnelles
 /trace/
+
+# Bibliothèque installée par l'IDE Arduino (Library Manager)
+/arduino/libraries/SdFat/

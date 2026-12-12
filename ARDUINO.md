@@ -1,8 +1,145 @@
-# Arduino — réglages du firmware
+# Arduino — installation de l'IDE et réglages du firmware
 
-Notes sur les paramètres modifiables des firmwares Arduino de `arduino/`.
-Le câblage, les bibliothèques et l'installation sont décrits dans le
+Installation de l'IDE Arduino sous Linux, carte et câblage de l'émetteur, et
+paramètres modifiables des firmwares de `arduino/`. Les bibliothèques et le
+câblage général sont décrits dans le
 [README](README.md#système-dacquisition-arduino-arduino).
+
+## Installer l'IDE Arduino (Ubuntu)
+
+Procédure pour l'AppImage de l'IDE Arduino 2 (téléchargée depuis
+[arduino.cc](https://www.arduino.cc/en/software)), sous Ubuntu 26.04. Adapter le
+nom du fichier à la version téléchargée.
+
+```bash
+chmod +x arduino-ide_2.3.11_Linux_64bit.AppImage
+./arduino-ide_2.3.11_Linux_64bit.AppImage
+```
+
+### Erreur `error loading libfuse.so.2`
+
+L'AppImage a besoin de FUSE 2, alors qu'Ubuntu n'installe que FUSE 3 :
+
+```bash
+sudo apt install libfuse2t64
+```
+
+Ne pas installer le paquet `fuse`, souvent conseillé en ligne : il peut remplacer
+`fuse3`, dont le bureau a besoin.
+
+### Erreur `The SUID sandbox helper binary was found, but is not configured correctly`
+
+Ubuntu restreint les espaces de noms utilisateur, dont l'IDE se sert pour son
+bac à sable. Le conseil du message (`chrome-sandbox` en mode 4755) n'est pas
+applicable : ce fichier est dans un dossier temporaire en lecture seule, recréé à
+chaque lancement. Deux solutions :
+
+- **Simple** — lancer l'IDE sans bac à sable. Cela désactive une protection
+  interne de l'IDE : à réserver à une AppImage venant d'arduino.cc.
+
+  ```bash
+  ./arduino-ide_2.3.11_Linux_64bit.AppImage --no-sandbox
+  ```
+
+- **Plus propre** (non testée) — autoriser uniquement cette application dans
+  AppArmor, en adaptant le chemin de l'AppImage, puis la lancer sans option :
+
+  ```bash
+  sudo tee /etc/apparmor.d/arduino-ide >/dev/null <<'EOF'
+  abi <abi/4.0>,
+  include <tunables/global>
+
+  profile arduino-ide /home/UTILISATEUR/ARDUINO/arduino-ide_*.AppImage flags=(unconfined) {
+    userns,
+    include if exists <local/arduino-ide>
+  }
+  EOF
+  sudo apparmor_parser -r /etc/apparmor.d/arduino-ide
+  ```
+
+  Pour l'annuler :
+
+  ```bash
+  sudo apparmor_parser -R /etc/apparmor.d/arduino-ide
+  sudo rm /etc/apparmor.d/arduino-ide
+  ```
+
+Éviter `sysctl kernel.apparmor_restrict_unprivileged_userns=0` : cette commande
+lève la protection pour tous les programmes.
+
+L'avertissement `zenity` / `GLib-WARNING` affiché au lancement est sans gravité.
+
+### Préparer l'IDE pour ce projet
+
+1. **Fichier → Préférences** : choisir le dossier `arduino/` de ce dépôt comme
+   emplacement du carnet de croquis. La bibliothèque LoRa corrigée
+   (`arduino/libraries/Grove_LoRa_Radio/`) est alors trouvée sans copie.
+2. **Gestionnaire de cartes** : installer **Arduino AVR Boards**.
+3. **Gestionnaire de bibliothèques** : installer **SdFat** (Bill Greiman), après
+   l'étape 1 pour qu'elle aille dans `arduino/libraries/SdFat/` (ignoré par git).
+   Ne pas installer la bibliothèque Grove LoRa proposée : elle ne compile pas sur
+   Uno/Nano.
+4. Ouvrir `emetteur_gps_lora.ino` ou `recepteur_lora_usb.ino`, choisir la carte
+   (**Arduino Uno** pour la Lotus, voir ci-dessous) et le port, puis **Vérifier** (✓) et **Téléverser** (→).
+
+Si le port série est refusé, ajouter le compte au groupe `dialout`, puis rouvrir la
+session :
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+Avant de flasher le récepteur, arrêter LoRa Live dans GPS Viewer : un seul
+programme peut utiliser le port à la fois. Le moniteur série se règle sur
+**115200 bauds** pour les deux programmes.
+
+## Carte de l'émetteur : Seeeduino Lotus v1.1
+
+L'émetteur utilise une [Seeeduino Lotus v1.1](https://wiki.seeedstudio.com/Seeeduino_Lotus)
+(Seeed Studio), compatible avec l'Arduino Uno : ATmega328P à 5 V, 32 Ko de
+mémoire programme, 2 Ko de RAM, connecteurs Grove intégrés. Le firmware
+fonctionne sans modification des pins.
+
+### Réglages de l'IDE
+
+- **Carte** : Arduino AVR Boards → **Arduino Uno**.
+- **Port** : `/dev/ttyUSB0` en général (convertisseur USB CP2102N). Si le
+  récepteur est aussi branché, le débrancher pour ne pas les confondre.
+
+Mémoire utilisée, compilé pour Arduino Uno (AVR Boards 1.8.8, SdFat 2.3.0) :
+
+| Programme | Mémoire programme | RAM | RAM libre |
+|-----------|-------------------|-----|-----------|
+| `emetteur_gps_lora` | 16 078 octets (49 %) | 1 447 octets (70 %) | 601 octets |
+| `recepteur_lora_usb` | 6 038 octets (18 %) | 633 octets (30 %) | 1 415 octets |
+
+La RAM libre de l'émetteur est limitée : éviter d'y ajouter de gros tampons.
+
+### Câblage
+
+| Module | Branchement sur la Lotus | Pins |
+|--------|--------------------------|------|
+| GPS | connecteur Grove **D2** | TX du GPS → 2, RX du GPS → 3 |
+| LoRa | connecteur Grove **D5** | TX du module → 5, RX du module → 6 |
+| Carte SD | barrettes latérales | CS 10, MOSI 11, MISO 12, SCK 13 (+ alimentation et GND) |
+
+Un connecteur Grove numérique porte deux pins consécutives (D2 : 2 et 3 ; D5 :
+5 et 6). C'est la convention Grove habituelle, à contrôler sur la carte si un
+module ne répond pas. Laisser libres les connecteurs **D3, D4 et D6**, qui
+partagent une pin avec le GPS ou le LoRa.
+
+### Tensions
+
+La Lotus fonctionne en **5 V** :
+
+- **Carte SD** : utiliser un module avec adaptateur de niveau 5 V → 3,3 V. Un
+  simple support relié directement aux pins peut abîmer la carte.
+- **GPS** : vérifier que le module accepte le 5 V, en alimentation et sur sa
+  pin RX.
+- **LoRa** : le module Grove 113060007 est vendu pour 3,3 V ou 5 V.
+
+Brancher l'antenne LoRa **avant** la mise sous tension : émettre sans antenne
+peut endommager le module.
 
 ## Période d'émission LoRa (`LORA_INTERVAL_MS`)
 
