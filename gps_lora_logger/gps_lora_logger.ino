@@ -6,7 +6,7 @@
  * trames $GPRMC/$GNRMC en temps réel via LoRa (RadioHead RH_RF95,
  * SoftwareSerial pins 5/6).
  *
- * Si le module LoRa est absent ou défaillant, l'enregistrement SD
+ * Si le module LoRa est absent ou cesse de répondre, l'enregistrement SD
  * continue normalement (dégradation gracieuse).
  *
  * Bibliothèques requises :
@@ -42,6 +42,11 @@
 #include "SdFat.h"
 #include <RH_RF95.h>
 
+// ── Moniteur USB ─────────────────────────────────────────────────────
+// Nettement plus rapide que le GPS : à vitesse égale, l'écho bloque dès
+// que son tampon est plein et le retard fait déborder celui du GPS.
+#define USB_BAUD     115200
+
 // ── Paramètres GPS ───────────────────────────────────────────────────
 #define GPS_RX_PIN   2
 #define GPS_TX_PIN   3
@@ -51,7 +56,11 @@
 #define SD_CS_PIN        SS
 #define FILE_BASE_NAME   "GPS"   // max 6 caractères
 #define NMEA_BUF_SIZE    96      // norme NMEA : max 82 car.
-#define SYNC_EVERY_N     1       // sync SD à chaque trame
+// Le sync SD (lent) se fait pendant le silence entre deux salves du GPS,
+// soit une fois par seconde, pour ne pas faire déborder le tampon de
+// réception (64 octets, ~66 ms à 9600 bauds).
+#define GPS_IDLE_MS      50UL    // silence marquant la fin d'une salve
+#define SYNC_MAX_MS      5000UL  // sync forcé si le GPS n'a jamais de silence
 
 // ── Paramètres LoRa ──────────────────────────────────────────────────
 #define LORA_RX_PIN      5
@@ -63,6 +72,10 @@
 // Duty cycle EU433 1 % → 70 ms on = 7 s off minimum.
 // On prend 10 s pour rester largement dans les limites.
 #define LORA_INTERVAL_MS 10000UL
+// Attente maximale de la fin d'un envoi (à augmenter si on passe à un SF
+// plus élevé), et nombre d'échecs de suite avant de passer en SD seul.
+#define LORA_TX_TIMEOUT_MS 500
+#define LORA_MAX_FAILS     3
 
 // ─────────────────────────────────────────────────────────────────────
 
@@ -78,11 +91,16 @@ RH_RF95<SoftwareSerial> rf95(loraSerial);
 char     nmeaBuf[NMEA_BUF_SIZE];
 uint8_t  nmeaIdx    = 0;
 bool     inSentence = false;
-uint32_t frameCount = 0;
+
+// ── État SD ──────────────────────────────────────────────────────────
+bool     sdDirty    = false;   // trames écrites mais pas encore synchronisées
+uint32_t lastSync   = 0;
+uint32_t lastGpsRx  = 0;       // dernier octet reçu du GPS
 
 // ── État LoRa ────────────────────────────────────────────────────────
 bool     loraOk      = false;
 uint32_t lastLoraSend = 0;
+uint8_t  loraFails    = 0;     // envois sans réponse, de suite
 
 #define sdError(msg) sd.errorHalt(F(msg))
 
@@ -96,9 +114,35 @@ static bool isPositionSentence(const char* buf) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
+// Vérifie le checksum « *XX » : XOR des octets entre '$' et '*'.
+// ─────────────────────────────────────────────────────────────────────
+static int8_t hexVal(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+static bool checksumOk(const char* buf, uint8_t len) {
+    uint8_t sum = 0;
+    for (uint8_t i = 1; i < len; i++) {
+        if (buf[i] == '*') {
+            if (i + 2 >= len) return false;
+            int8_t hi = hexVal(buf[i + 1]);
+            int8_t lo = hexVal(buf[i + 2]);
+            return hi >= 0 && lo >= 0 && sum == (uint8_t)(hi * 16 + lo);
+        }
+        sum ^= (uint8_t)buf[i];
+    }
+    return false;   // pas de '*' : trame tronquée
+}
+
+// ─────────────────────────────────────────────────────────────────────
 // Envoie `len` octets de `buf` via LoRa, avec rate limiting.
 // Gère le listen() : GPS écoute par défaut, on bascule sur LoRa
-// uniquement pendant l'envoi (~70–100 ms), puis on revient au GPS.
+// uniquement pendant l'envoi, puis on revient au GPS.
+// L'attente est bornée : un module débranché en route ne doit pas figer
+// l'enregistrement SD.
 // ─────────────────────────────────────────────────────────────────────
 static void sendLoRa(const char* buf, uint8_t len) {
     if (!loraOk) return;
@@ -107,8 +151,17 @@ static void sendLoRa(const char* buf, uint8_t len) {
     if (now - lastLoraSend < LORA_INTERVAL_MS) return;
 
     loraSerial.listen();
-    rf95.send((const uint8_t*)buf, len);
-    rf95.waitPacketSent();
+    rf95.send((uint8_t*)buf, len);
+    if (rf95.waitPacketSent(LORA_TX_TIMEOUT_MS)) {
+        loraFails = 0;
+    } else {
+        // Sans ce retour en veille, le send() suivant attendrait sans fin
+        rf95.setModeIdle();
+        if (++loraFails >= LORA_MAX_FAILS) {
+            loraOk = false;
+            Serial.println(F("LoRa ne repond plus : mode SD seul"));
+        }
+    }
     lastLoraSend = millis();
 
     // Retour immédiat sur le GPS pour ne pas manquer les trames suivantes
@@ -116,10 +169,23 @@ static void sendLoRa(const char* buf, uint8_t len) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
+// Écrit physiquement sur la carte les trames en attente.
+// ─────────────────────────────────────────────────────────────────────
+static void syncSd() {
+    if (!logFile.sync()) {
+        digitalWrite(LED_BUILTIN, HIGH);
+        sdError("Erreur sync SD");
+    }
+    sdDirty  = false;
+    lastSync = millis();
+    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+}
+
+// ─────────────────────────────────────────────────────────────────────
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
 
-    Serial.begin(9600);
+    Serial.begin(USB_BAUD);
 
     // Le GPS doit écouter en priorité
     gpsSerial.begin(GPS_BAUD);
@@ -189,12 +255,14 @@ void setup() {
     gpsSerial.listen();
 
     Serial.println(F("Enregistrement en cours..."));
+    lastSync = millis();
 }
 
 // ─────────────────────────────────────────────────────────────────────
 void loop() {
     while (gpsSerial.available()) {
         char c = (char)gpsSerial.read();
+        lastGpsRx = millis();
 
         // Écho USB pour surveillance
         Serial.write(c);
@@ -217,18 +285,10 @@ void loop() {
             if (c == '\n') {
                 // ── Écriture SD (toutes les trames) ──
                 logFile.write((uint8_t*)nmeaBuf, nmeaIdx);
+                sdDirty = true;
 
-                frameCount++;
-                if (frameCount % SYNC_EVERY_N == 0) {
-                    if (!logFile.sync()) {
-                        digitalWrite(LED_BUILTIN, HIGH);
-                        sdError("Erreur sync SD");
-                    }
-                    digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
-                }
-
-                // ── Envoi LoRa (GPRMC/GNRMC uniquement, rate-limité) ──
-                if (isPositionSentence(nmeaBuf)) {
+                // ── Envoi LoRa (GPRMC/GNRMC intactes, rate-limité) ──
+                if (isPositionSentence(nmeaBuf) && checksumOk(nmeaBuf, nmeaIdx)) {
                     sendLoRa(nmeaBuf, nmeaIdx);
                 }
 
@@ -236,5 +296,11 @@ void loop() {
                 nmeaIdx    = 0;
             }
         }
+    }
+
+    // ── Sync SD pendant le silence entre deux salves ──
+    if (sdDirty && (millis() - lastGpsRx >= GPS_IDLE_MS ||
+                    millis() - lastSync  >= SYNC_MAX_MS)) {
+        syncSd();
     }
 }

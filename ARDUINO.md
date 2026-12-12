@@ -11,7 +11,7 @@ carte SD **toutes** les trames du GPS (une par seconde), mais n'en envoie par
 LoRa qu'**une toutes les 10 secondes** : la fenêtre « Données GPS reçues » et
 la trace LoRa Live de GPS Viewer se mettent donc à jour toutes les 10 s.
 
-La période est fixée par une constante, ligne 65 :
+La période est fixée par une constante, ligne 74 :
 
 ```c
 #define LORA_INTERVAL_MS 10000UL   // en millisecondes
@@ -27,7 +27,7 @@ après le dernier envoi.
    ```c
    #define LORA_INTERVAL_MS 5000UL
    ```
-   Mettre aussi à jour le commentaire au-dessus (lignes 61-64), qui justifie
+   Mettre aussi à jour le commentaire au-dessus (lignes 70-73), qui justifie
    la valeur par le taux d'occupation du canal.
 2. Dans GPS Viewer, **Paramétrage → Préférences… → LoRa Live**, régler
    **Période de réception** à la même valeur en secondes (ici 5 s). Le réglage

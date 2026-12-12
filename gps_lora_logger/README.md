@@ -25,7 +25,7 @@ Système de suivi GPS en deux parties :
 
 - Lit les trames NMEA depuis un module GPS
 - Enregistre **toutes** les trames sur carte SD (`GPS00.txt` → `GPS99.txt`)
-- Transmet les trames `$GPRMC`/`$GNRMC` via LoRa toutes les 10 secondes
+- Transmet les trames `$GPRMC`/`$GNRMC` au checksum valide via LoRa toutes les 10 secondes
 - Fonctionne en mode SD seul si le module LoRa est absent
 
 ## Bibliothèques requises
@@ -87,13 +87,17 @@ Dans `gps_lora_logger.ino` :
 | `GPS_RX_PIN` | 2 | Pin RX du GPS |
 | `GPS_TX_PIN` | 3 | Pin TX du GPS |
 | `GPS_BAUD` | 9600 | Vitesse du GPS |
+| `USB_BAUD` | 115200 | Vitesse du moniteur série USB (doit rester bien supérieure à `GPS_BAUD`) |
 | `SD_CS_PIN` | SS (10) | Chip Select SD |
 | `FILE_BASE_NAME` | `"GPS"` | Préfixe des fichiers SD |
-| `SYNC_EVERY_N` | 1 | Sync SD toutes les N trames |
+| `GPS_IDLE_MS` | 50 | Silence du GPS (ms) marquant la fin d'une salve ; le sync SD se fait à ce moment, environ une fois par seconde |
+| `SYNC_MAX_MS` | 5000 | Sync SD forcé si le GPS n'a jamais de silence (ms) |
 | `LORA_RX_PIN` | 5 | Pin RX du module LoRa |
 | `LORA_TX_PIN` | 6 | Pin TX du module LoRa |
 | `LORA_FREQ` | 434.0 | Fréquence LoRa (MHz) |
 | `LORA_INTERVAL_MS` | 10000 | Intervalle minimum entre deux envois LoRa (ms) |
+| `LORA_TX_TIMEOUT_MS` | 500 | Attente maximale de la fin d'un envoi (à augmenter si SF plus élevé) |
+| `LORA_MAX_FAILS` | 3 | Échecs d'envoi de suite avant de passer en mode SD seul |
 
 ## LED de statut (pin 13)
 
@@ -107,7 +111,7 @@ Dans `gps_lora_logger.ino` :
 
 - **Duty cycle LoRa** : la fréquence 434 MHz est soumise à la règlementation EU (1 % duty cycle). L'intervalle de 10 s garantit le respect de cette limite pour des trames GPRMC de ~70 octets.
 - **Deux SoftwareSerial sur AVR** : une seule instance peut écouter à la fois. Pendant l'envoi LoRa (~100 ms), les octets GPS entrants sont perdus. Cela est acceptable car le GPS émet à 1 Hz et les envois LoRa sont espacés de 10 s.
-- **Dégradation gracieuse** : si le module LoRa ne répond pas au démarrage, le sketch continue en mode SD seul.
+- **Dégradation gracieuse** : si le module LoRa ne répond pas au démarrage, le sketch continue en mode SD seul. De même s'il cesse de répondre en cours de route : après 3 envois sans réponse, l'émission est abandonnée jusqu'au prochain redémarrage et l'enregistrement SD continue.
 
 ---
 
