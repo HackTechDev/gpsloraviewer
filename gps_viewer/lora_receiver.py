@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-lora_receiver.py — Lit le port série du récepteur LoRa (rf95_server)
+lora_receiver.py — Lit le port série du récepteur LoRa (recepteur_lora_usb)
 et écrit les trames NMEA dans un fichier texte.
 
 Utilisation :

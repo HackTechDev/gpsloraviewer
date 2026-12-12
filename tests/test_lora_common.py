@@ -68,7 +68,7 @@ def test_port_group_fallback_when_port_missing():
     assert lora_common._port_group('/dev/nexistepas') == 'dialout'
 
 
-# ── Lignes de diagnostic du récepteur (rf95_server.ino) ─────────────────
+# ── Lignes de diagnostic du récepteur (recepteur_lora_usb.ino) ─────────────────
 
 from lora_common import parse_rssi_line, rssi_quality   # noqa: E402
 

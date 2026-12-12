@@ -1,12 +1,12 @@
 # Arduino — réglages du firmware
 
-Notes sur les paramètres modifiables des firmwares Arduino de `gps_lora_logger/`.
+Notes sur les paramètres modifiables des firmwares Arduino de `arduino/`.
 Le câblage, les bibliothèques et l'installation sont décrits dans le
-[README](README.md#système-dacquisition-arduino-gps_lora_logger).
+[README](README.md#système-dacquisition-arduino-arduino).
 
 ## Période d'émission LoRa (`LORA_INTERVAL_MS`)
 
-L'émetteur terrain (`gps_lora_logger/gps_lora_logger.ino`) enregistre sur la
+L'émetteur terrain (`arduino/emetteur_gps_lora/emetteur_gps_lora.ino`) enregistre sur la
 carte SD **toutes** les trames du GPS (une par seconde), mais n'en envoie par
 LoRa qu'**une toutes les 10 secondes** : la fenêtre « Données GPS reçues » et
 la trace LoRa Live de GPS Viewer se mettent donc à jour toutes les 10 s.
@@ -22,7 +22,7 @@ après le dernier envoi.
 
 ### Modifier la valeur
 
-1. Dans `gps_lora_logger/gps_lora_logger.ino`, changer la valeur, par exemple
+1. Dans `arduino/emetteur_gps_lora/emetteur_gps_lora.ino`, changer la valeur, par exemple
    pour 5 s :
    ```c
    #define LORA_INTERVAL_MS 5000UL
@@ -38,7 +38,7 @@ après le dernier envoi.
    au-delà). Si on l'oublie, l'indicateur passe à l'orange trop tard (ou trop
    tôt).
 3. **Reflasher l'Arduino terrain** (émetteur GPS + SD + LoRa) depuis l'IDE
-   Arduino. Le récepteur branché au PC (`rf95_server.ino`) n'est pas concerné :
+   Arduino. Le récepteur branché au PC (`recepteur_lora_usb.ino`) n'est pas concerné :
    il relaie ce qu'il reçoit, quel que soit le rythme.
 4. Mettre à jour la documentation qui cite la période : README (section
    « Émetteur terrain »), FEATURES.md (section LoRa) et USER_GUIDE.md (§18,

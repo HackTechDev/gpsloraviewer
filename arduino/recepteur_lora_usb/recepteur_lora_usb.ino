@@ -1,7 +1,7 @@
 /*
  * GPS LoRa Receiver — Relais NMEA vers Serial USB
  *
- * Reçoit les trames $GPRMC/$GNRMC transmises par gps_lora_logger.ino
+ * Reçoit les trames $GPRMC/$GNRMC transmises par emetteur_gps_lora.ino
  * via LoRa et les relaie vers le port Serial USB (115200 baud) pour
  * exploitation sur PC : GPS Viewer, terminal, script Python, etc.
  *
@@ -119,7 +119,7 @@ void loop() {
     }
 
     // ── Relais NMEA vers Serial USB ──
-    // Le buffer contient déjà le \r\n terminal envoyé par gps_lora_logger.
+    // Le buffer contient déjà le \r\n terminal envoyé par emetteur_gps_lora.
     ShowSerial.write(buf, len);
 
     // ── Diagnostic : RSSI et compteur (ignorés par les parseurs NMEA) ──

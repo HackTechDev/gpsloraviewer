@@ -13,7 +13,7 @@
 class QLabel;
 class QPlainTextEdit;
 
-// Période d'émission par défaut de l'émetteur terrain (gps_lora_logger.ino,
+// Période d'émission par défaut de l'émetteur terrain (emetteur_gps_lora.ino,
 // LORA_INTERVAL_MS) ; réglable dans Paramétrage → Préférences → LoRa Live
 constexpr int LORA_DEFAULT_PERIOD_S = 10;
 

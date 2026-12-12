@@ -40,11 +40,13 @@ gpsloraviewer/
 │   ├── src/                       #   Sources C++ (un module par fichier Python équivalent)
 │   ├── tests/                     #   Tests unitaires QtTest
 │   └── build/                     #   Répertoire de compilation (non versionné)
-├── gps_lora_logger/               # Firmware Arduino
-│   ├── gps_lora_logger.ino        #   Émetteur terrain (SD + LoRa TX)
-│   ├── rf95_server/
-│   │   └── rf95_server.ino        #   Récepteur base (LoRa RX → Serial USB)
-│   └── lib/
+├── arduino/                       # Firmware Arduino
+│   ├── README.md                  #   Câblage, installation, réglages
+│   ├── emetteur_gps_lora/
+│   │   └── emetteur_gps_lora.ino  #   Émetteur terrain (SD + LoRa TX)
+│   ├── recepteur_lora_usb/
+│   │   └── recepteur_lora_usb.ino #   Récepteur base (LoRa RX → Serial USB)
+│   └── libraries/
 │       └── Grove_LoRa_Radio/      #   Bibliothèque RadioHead patchée (AVR fix)
 ├── exemples/                      # Exemples de sketches Arduino
 ├── tests/                         # Suite pytest (parseur NMEA, géométrie, formatage, aide port série)
@@ -115,9 +117,9 @@ L'essentiel de ces cas est repris en C++ (QtTest) : `./buildGPSLoRaQt.sh --test`
 
 ---
 
-## Système d'acquisition Arduino (`gps_lora_logger/`)
+## Système d'acquisition Arduino (`arduino/`)
 
-### Émetteur terrain — `gps_lora_logger.ino`
+### Émetteur terrain — `emetteur_gps_lora/emetteur_gps_lora.ino`
 
 À flasher sur l'**Arduino terrain** (avec GPS + SD + module LoRa).
 
@@ -130,7 +132,7 @@ L'essentiel de ces cas est repris en C++ (QtTest) : `./buildGPSLoRaQt.sh --test`
 | SD CS | Pin 10 (SS) |
 | SD MOSI/MISO/SCK | Pins 11 / 12 / 13 |
 
-**Bibliothèques :** SdFat (Bill Greiman), RadioHead — version patchée fournie dans `gps_lora_logger/lib/Grove_LoRa_Radio/`
+**Bibliothèques :** SdFat (Bill Greiman), RadioHead — version patchée fournie dans `arduino/libraries/Grove_LoRa_Radio/`
 
 > **Installation de la bibliothèque RadioHead patchée**
 >
@@ -138,7 +140,7 @@ L'essentiel de ces cas est repris en C++ (QtTest) : `./buildGPSLoRaQt.sh --test`
 >
 > Copier le dossier dans le répertoire des bibliothèques Arduino :
 > ```bash
-> cp -r gps_lora_logger/lib/Grove_LoRa_Radio \
+> cp -r arduino/libraries/Grove_LoRa_Radio \
 >       ~/Arduino/libraries/Grove_-_LoRa_Radio_433MHz_868MHz
 > ```
 > **Correctif appliqué** (`RadioHead.h`, ligne ~818) : ajout d'une garde `#elif defined(__AVR__)` pour utiliser `<util/atomic.h>` (avr-libc) au lieu de `<stdatomic.h>` (C11, non supporté par avr-g++ en mode C++).
@@ -149,7 +151,7 @@ L'essentiel de ces cas est repris en C++ (QtTest) : `./buildGPSLoRaQt.sh --test`
 
 **LED (pin 13) :** clignote rapidement (init) · lentement (OK) · fixe (erreur SD)
 
-### Récepteur base — `rf95_server/rf95_server.ino`
+### Récepteur base — `recepteur_lora_usb/recepteur_lora_usb.ino`
 
 À flasher sur un **Arduino dédié** connecté au PC.
 

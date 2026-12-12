@@ -607,7 +607,7 @@ class SettingsDialog(QDialog):
         self._sb_lora_period.setSuffix(' s')
         self._sb_lora_period.setToolTip(
             "Intervalle entre deux trames envoyées par l'émetteur terrain\n"
-            '(LORA_INTERVAL_MS de gps_lora_logger.ino, 10 s par défaut).\n'
+            "(LORA_INTERVAL_MS d'emetteur_gps_lora.ino, 10 s par défaut).\n"
             "Fenêtre « Données GPS reçues » : l'âge de la dernière trame\n"
             "passe à l'orange au-delà de 1,5 × cette période, au rouge au-delà de 3 ×.")
         self._sb_lora_period.setValue(lora_period)

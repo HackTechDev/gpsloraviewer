@@ -581,8 +581,10 @@ gpsloraviewer/
 │   ├── src/               # Sources C++
 │   ├── tests/             # Tests unitaires QtTest
 │   └── build/             # Répertoire de compilation (non versionné)
-├── gps_lora_logger/       # Firmware Arduino émetteur terrain + récepteur base
-│   └── rf95_server/       # Firmware Arduino récepteur base LoRa
+├── arduino/               # Firmware Arduino
+│   ├── emetteur_gps_lora/ # Émetteur terrain (GPS + SD + LoRa)
+│   ├── recepteur_lora_usb/ # Récepteur base (LoRa → USB)
+│   └── libraries/         # Bibliothèque RadioHead patchée
 ├── runGPSLoRa.sh          # Lanceur de l'application Python (racine du projet)
 ├── buildGPSLoRaQt.sh      # Compilation de l'application C++ / Qt
 ├── runGPSLoRaQt.sh        # Lanceur de l'application C++ / Qt

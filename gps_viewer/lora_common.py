@@ -40,7 +40,7 @@ _RSSI_RE = re.compile(r'^#\s*\[(\d+)\]\s*RSSI:\s*(-?\d+)\s*dBm')
 
 
 def parse_rssi_line(line: str):
-    """Ligne de diagnostic du récepteur rf95_server « # [12] RSSI: -71 dBm »
+    """Ligne de diagnostic du récepteur recepteur_lora_usb « # [12] RSSI: -71 dBm »
     → (numéro de paquet, RSSI en dBm), ou None pour toute autre ligne."""
     m = _RSSI_RE.match(line.strip())
     return (int(m.group(1)), int(m.group(2))) if m else None

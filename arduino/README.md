@@ -1,9 +1,9 @@
-# GPS LoRa Logger
+# Firmware Arduino — émetteur et récepteur GPS LoRa
 
 Système de suivi GPS en deux parties :
 
-- **`gps_lora_logger.ino`** — émetteur terrain : enregistre les trames NMEA sur carte SD et les transmet via LoRa en temps réel
-- **`rf95_server/rf95_server.ino`** — récepteur base : reçoit les trames LoRa et les relaie vers le port Serial USB du PC
+- **`emetteur_gps_lora/emetteur_gps_lora.ino`** — émetteur terrain : enregistre les trames NMEA sur carte SD et les transmet via LoRa en temps réel
+- **`recepteur_lora_usb/recepteur_lora_usb.ino`** — récepteur base : reçoit les trames LoRa et les relaie vers le port Serial USB du PC
 
 ## Architecture
 
@@ -11,7 +11,7 @@ Système de suivi GPS en deux parties :
 [Arduino Terrain]                    [Arduino Base]
   Module GPS (NMEA 1 Hz)               Serial USB → PC / GPS Viewer
        |                                      |
-  gps_lora_logger.ino              rf95_server.ino
+  emetteur_gps_lora.ino            recepteur_lora_usb.ino
        |                                      |
   SD : GPS00.txt (toutes trames)    Affiche $GPRMC + RSSI
        |                                      |
@@ -21,7 +21,7 @@ Système de suivi GPS en deux parties :
 
 ---
 
-## `gps_lora_logger.ino` — Émetteur terrain
+## `emetteur_gps_lora.ino` — Émetteur terrain
 
 - Lit les trames NMEA depuis un module GPS
 - Enregistre **toutes** les trames sur carte SD (`GPS00.txt` → `GPS99.txt`)
@@ -33,16 +33,20 @@ Système de suivi GPS en deux parties :
 | Bibliothèque | Auteur | Installation |
 |---|---|---|
 | SdFat | Bill Greiman | Arduino Library Manager |
-| RadioHead (Grove LoRa) | Mike McCauley / Seeed | Version patchée fournie dans `lib/Grove_LoRa_Radio/` (voir ci-dessous) |
+| RadioHead (Grove LoRa) | Mike McCauley / Seeed | Version patchée fournie dans `libraries/Grove_LoRa_Radio/` (voir ci-dessous) |
 
 > **Ne pas installer la bibliothèque Grove LoRa depuis le Library Manager** : la version originale
 > (`Grove_-_LoRa_Radio_433MHz_868MHz`) ne compile pas sur AVR (Uno/Nano), `stdatomic.h` étant
 > incompatible avec avr-g++ en mode C++. Copier la version corrigée de ce dépôt :
 >
 > ```bash
-> cp -r gps_lora_logger/lib/Grove_LoRa_Radio \
+> cp -r arduino/libraries/Grove_LoRa_Radio \
 >       ~/Arduino/libraries/Grove_-_LoRa_Radio_433MHz_868MHz
 > ```
+>
+> Autre possibilité, sans copie : dans l'IDE Arduino, choisir le dossier `arduino/` de ce dépôt
+> comme emplacement du carnet de croquis (Fichier → Préférences). `SdFat` est alors à installer
+> depuis cet emplacement (Library Manager).
 >
 > Correctif appliqué (`RadioHead.h`, ligne ~818) : garde `#elif defined(__AVR__)` utilisant
 > `<util/atomic.h>` (avr-libc) au lieu de `<stdatomic.h>`.
@@ -80,7 +84,7 @@ Module utilisé : [Grove LoRa 113060007](https://www.gotronic.fr/art-module-grov
 
 ## Paramètres configurables
 
-Dans `gps_lora_logger.ino` :
+Dans `emetteur_gps_lora.ino` :
 
 | Constante | Valeur par défaut | Description |
 |-----------|-------------------|-------------|
@@ -115,7 +119,7 @@ Dans `gps_lora_logger.ino` :
 
 ---
 
-## `rf95_server.ino` — Récepteur base
+## `recepteur_lora_usb.ino` — Récepteur base
 
 À flasher sur un **Arduino dédié** (distinct de l'émetteur terrain). Reçoit les trames LoRa et les relaie vers le port Serial USB à 115200 baud.
 
@@ -128,7 +132,7 @@ Dans `gps_lora_logger.ino` :
 | VCC | 3.3 V |
 | GND | GND |
 
-> Brochage défini par `SoftwareSerial SSerial(5, 6)` dans `rf95_server.ino`. Le récepteur utilise
+> Brochage défini par `SoftwareSerial SSerial(5, 6)` dans `recepteur_lora_usb.ino`. Le récepteur utilise
 > la même bibliothèque RadioHead patchée que l'émetteur.
 
 ### Paramètre configurable
@@ -161,10 +165,12 @@ Les lignes `#` sont des diagnostics ; un parseur NMEA standard les ignore.
 ## Contenu du dossier
 
 ```
-gps_lora_logger/
-├── gps_lora_logger.ino        # Émetteur terrain (SD + LoRa TX)
-├── rf95_server/
-│   └── rf95_server.ino        # Récepteur base (LoRa RX → Serial USB)
-└── lib/
+arduino/
+├── README.md
+├── emetteur_gps_lora/
+│   └── emetteur_gps_lora.ino  # Émetteur terrain (SD + LoRa TX)
+├── recepteur_lora_usb/
+│   └── recepteur_lora_usb.ino # Récepteur base (LoRa RX → Serial USB)
+└── libraries/
     └── Grove_LoRa_Radio/      # Bibliothèque RadioHead patchée (AVR fix)
 ```

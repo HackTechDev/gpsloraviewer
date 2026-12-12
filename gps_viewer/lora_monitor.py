@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (QFormLayout, QGroupBox, QHBoxLayout, QLabel,
 from gps_nmea import decode_nmea_fields
 from lora_common import parse_rssi_line, rssi_quality
 
-# Période d'émission par défaut de l'émetteur terrain (gps_lora_logger.ino,
+# Période d'émission par défaut de l'émetteur terrain (emetteur_gps_lora.ino,
 # LORA_INTERVAL_MS) ; réglable dans Paramétrage → Préférences → LoRa Live
 DEFAULT_PERIOD_S = 10
 _MAX_LINES  = 200

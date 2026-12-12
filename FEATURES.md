@@ -363,14 +363,14 @@ Portage natif de l'application de bureau, avec les mêmes fonctions, menus et ra
 
 Différences de comportement : voir [gps_viewer_qt/README.md](gps_viewer_qt/README.md).
 
-## Système d'acquisition Arduino (`gps_lora_logger/`)
+## Système d'acquisition Arduino (`arduino/`)
 
-### Émetteur terrain (`gps_lora_logger.ino`)
+### Émetteur terrain (`emetteur_gps_lora/emetteur_gps_lora.ino`)
 
 - Lecture des trames NMEA via SoftwareSerial (pins 2/3, 9600 baud)
 - Enregistrement de **toutes** les trames sur carte SD via SdFat (CS = pin SS)
 - Nommage automatique des fichiers : `GPS00.txt` → `GPS99.txt`
-- Synchronisation SD à chaque trame pour éviter les pertes en cas de coupure
+- Synchronisation SD une fois par seconde, entre deux salves du GPS, pour éviter les pertes en cas de coupure
 - **Transmission LoRa** : envoi des trames `$GPRMC`/`$GNRMC` via RadioHead RH_RF95 (SoftwareSerial pins 5/6, 434 MHz, SF7)
   - Portée estimée : 2–5 km (SF7, BW=125 kHz, 13 dBm)
   - Rate limiting 10 s entre deux envois — airtime ~70 ms, duty cycle EU433 < 1 %
@@ -379,7 +379,7 @@ Différences de comportement : voir [gps_viewer_qt/README.md](gps_viewer_qt/READ
 - Indicateur LED : clignotement rapide (init), lent (enregistrement OK), fixe (erreur SD)
 - Écho des trames sur le port série USB pour surveillance en temps réel
 
-### Récepteur base (`rf95_server/rf95_server.ino`)
+### Récepteur base (`recepteur_lora_usb/recepteur_lora_usb.ino`)
 
 - À flasher sur un **Arduino dédié** (distinct de l'émetteur terrain)
 - Reçoit les trames LoRa et les relaie vers le port Serial USB (115200 baud)
@@ -400,7 +400,7 @@ Différences de comportement : voir [gps_viewer_qt/README.md](gps_viewer_qt/READ
 - Dépendance : `pip install pyserial`
 - Lanceur : `./runLoRaReceiver.sh` (passe tous les arguments au script Python)
 
-### Bibliothèque RadioHead patchée (`gps_lora_logger/lib/Grove_LoRa_Radio/`)
+### Bibliothèque RadioHead patchée (`arduino/libraries/Grove_LoRa_Radio/`)
 
 La bibliothèque Grove LoRa originale ne compile pas sur AVR (Uno/Nano) : `stdatomic.h` incompatible avec avr-g++ en mode C++. Une version corrigée est versionnée dans le dépôt.
 
@@ -409,6 +409,6 @@ Correctif appliqué dans `RadioHead.h` (~ligne 818) :
 
 Installation :
 ```bash
-cp -r gps_lora_logger/lib/Grove_LoRa_Radio \
+cp -r arduino/libraries/Grove_LoRa_Radio \
       ~/Arduino/libraries/Grove_-_LoRa_Radio_433MHz_868MHz
 ```
