@@ -141,6 +141,59 @@ La Lotus fonctionne en **5 V** :
 Brancher l'antenne LoRa **avant** la mise sous tension : émettre sans antenne
 peut endommager le module.
 
+## Vérifier l'émetteur au moniteur série
+
+Régler le moniteur série sur **115200 bauds**, puis appuyer sur RESET. Si la
+carte SD et le module LoRa répondent, on obtient :
+
+```
+=== GPS Logger + LoRa ===
+Fichier SD : GPSxx.txt
+LoRa OK @ 434.00 MHz
+Enregistrement en cours...
+$GPGGA,...
+```
+
+- `LoRa ERREUR — mode SD seul` : le module LoRa ne répond pas, vérifier son
+  branchement.
+- Texte lisible à 9600 bauds mais pas à 115200 : la carte contient encore
+  l'ancien firmware. **Vérifier** (✓) ne fait que compiler, il faut
+  **Téléverser** (→).
+
+### Le GPS ne capte aucun satellite
+
+Trames reçues dans ce cas :
+
+```
+$GPGGA,001608.799,,,,,0,0,,,M,,M,,*40
+$GPGSA,A,1,,,,,,,,,,,,,,,*1E
+$GPGSV,1,1,00*79
+$GPRMC,001608.799,V,,,,,0.00,0.00,060180,,,N*4A
+```
+
+Si les trames défilent ainsi, la liaison entre le GPS et l'Arduino fonctionne :
+c'est la réception des satellites qui manque.
+
+| Champ | Signification |
+|-------|---------------|
+| `V` dans `$GPRMC` | position non valide (`A` = valide) |
+| `00` à la fin de `$GPGSV,1,1,00` | aucun satellite visible |
+| `060180` dans `$GPRMC` | 6 janvier 1980, date par défaut : le GPS n'a pas encore reçu la date |
+| `001608.799` | heure non réglée, probablement comptée depuis l'allumage (ici 16 min) |
+
+Que faire :
+
+1. Aller dehors, à ciel dégagé, loin des murs : à l'intérieur, un GPS ne capte
+   souvent rien.
+2. Vérifier l'antenne : face céramique vers le ciel, ou connecteur bien enfoncé
+   si elle est séparée. L'éloigner du module LoRa et de son antenne.
+3. Laisser le GPS allumé sans le déplacer pendant 5 minutes, voire 15 la
+   première fois.
+
+Le nombre de satellites de `$GPGSV` monte en premier, puis `$GPRMC` passe de `V`
+à `A` et les coordonnées apparaissent. Si `$GPGSV` reste à `00` après 15 minutes
+dehors, vérifier l'antenne, l'alimentation, puis le module GPS lui-même.
+
 ## Période d'émission LoRa (`LORA_INTERVAL_MS`)
 
 L'émetteur terrain (`arduino/emetteur_gps_lora/emetteur_gps_lora.ino`) enregistre sur la
