@@ -511,6 +511,7 @@ GPS Viewer  [mon_parcours.json]  Mon titre  — GPS03.txt
 | `Ctrl+G` | Naviguer vers des coordonnées / rechercher un lieu |
 | `F11` | Plein écran (carte seule) |
 | `Ctrl+Shift+L` | Fenêtre « Données GPS reçues » (LoRa) |
+| `Ctrl+F` | Suivre la position LoRa Live (pendant la réception) |
 | `Ctrl+3` | Ouvrir / fermer la vue 3D |
 | `Ctrl+,` | Ouvrir les Préférences |
 | `Ctrl+Q` | Quitter |
@@ -603,7 +604,7 @@ interface**, sans fichier intermédiaire.
 **Ce que vous devez voir :**
 - Un panneau **Log LoRa Live** apparaît sous les graphiques, listant chaque position reçue (heure, latitude, longitude, altitude, satellites, HDOP).
 - La trace s'affiche en direct sur la carte au fur et à mesure des réceptions : le marqueur **glisse** vers chaque nouvelle position et se transforme en **flèche** orientée dans le sens de la marche ; une étiquette indique la **vitesse** et l'**heure UTC** du dernier point.
-- La carte **suit la position** (bouton **➤ Suivre position** coché dans la barre d'outils) : elle se recentre quand le mobile approche du bord, et zoome sur lui au premier point reçu si elle affichait une vue très large. Déplacer la carte à la main désactive le suivi, pour regarder ailleurs sans être ramené ; recochez **➤ Suivre position** pour revenir sur le mobile.
+- La carte **suit la position** (bouton **➤ Suivre position** coché dans la barre d'outils) : elle se recentre quand le mobile approche du bord, et zoome sur lui au premier point reçu si elle affichait une vue très large. Déplacer la carte à la main désactive le suivi, pour regarder ailleurs sans être ramené ; recochez **➤ Suivre position** pour revenir sur le mobile. Le même réglage est accessible par le menu **Navigation → Suivre la position LoRa Live** ou le raccourci `Ctrl+F`, pratique si la fenêtre est trop étroite pour afficher le bouton (il se retrouve alors derrière la flèche **»** au bout de la barre d'outils).
 - Les graphiques et le panneau de statistiques se rafraîchissent toutes les 3 secondes.
 - La barre d'outils affiche `⬤  LoRa Live — N pts`.
 

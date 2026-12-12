@@ -143,7 +143,7 @@ class MenusMixin:
         self._act_follow.setCheckable(True)
         self._act_follow.setChecked(True)
         self._act_follow.setToolTip(
-            'La carte suit la position reçue en direct\n'
+            'La carte suit la position reçue en direct (Ctrl+F)\n'
             '(désactivé automatiquement si vous déplacez la carte)')
         self._act_follow.setVisible(False)
         tb.addAction(self._act_follow)
@@ -250,6 +250,17 @@ class MenusMixin:
         a_home.setShortcut('Ctrl+R')
         a_home.triggered.connect(lambda: self._map.reset_view())
         nm.addAction(a_home)
+
+        # Même rôle que le bouton « ➤ Suivre position » de la barre d'outils,
+        # accessible même quand celle-ci est tronquée ; grisé hors LoRa Live
+        self._act_follow_menu = QAction('Suivre la position LoRa Live', self)
+        self._act_follow_menu.setCheckable(True)
+        self._act_follow_menu.setChecked(True)
+        self._act_follow_menu.setShortcut('Ctrl+F')
+        self._act_follow_menu.setToolTip(
+            'La carte suit la position reçue en direct (pendant LoRa Live)')
+        self._act_follow_menu.setEnabled(False)
+        nm.addAction(self._act_follow_menu)
 
         nm.addSeparator()
         self._act_fullscreen = QAction('Plein écran (carte)', self)

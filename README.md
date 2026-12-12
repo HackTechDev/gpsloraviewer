@@ -266,6 +266,7 @@ dehors de `$HOME` reste enregistré en absolu.
 | Ctrl+G | Naviguer vers des coordonnées / rechercher un lieu |
 | F11 | Plein écran (carte seule) |
 | Ctrl+Shift+L | Fenêtre « Données GPS reçues » (LoRa) |
+| Ctrl+F | Suivre la position LoRa Live (pendant la réception) |
 | Ctrl+3 | Vue 3D |
 | P | Mode annotation photo |
 | Échap | Effacer les mesures |

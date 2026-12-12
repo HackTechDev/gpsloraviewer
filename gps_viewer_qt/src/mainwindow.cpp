@@ -108,6 +108,10 @@ MainWindow::MainWindow()
     buildUi();
     applySettingsToMap();
     buildMenus();
+    // Entrée « Suivre la position LoRa Live » du menu Navigation (créée par
+    // buildMenus, après la carte) : synchronisée avec le bouton
+    connect(m_actFollowMenu, &QAction::toggled, m_map, &MapWidget::setLiveFollow);
+    connect(m_map, &MapWidget::liveFollowChanged, m_actFollowMenu, &QAction::setChecked);
     // Graphiques rafraîchis toutes les 3 s pendant la réception live
     m_loraChartTimer.setInterval(3000);
     connect(&m_loraChartTimer, &QTimer::timeout, this, &MainWindow::updateLoraCharts);
@@ -324,7 +328,7 @@ void MainWindow::buildToolbar()
     m_actFollow = m_tb->addAction(QStringLiteral("➤  Suivre position"));
     m_actFollow->setCheckable(true);
     m_actFollow->setChecked(true);
-    m_actFollow->setToolTip(QStringLiteral("La carte suit la position reçue en direct\n"
+    m_actFollow->setToolTip(QStringLiteral("La carte suit la position reçue en direct (Ctrl+F)\n"
                                            "(désactivé automatiquement si vous déplacez la carte)"));
     m_actFollow->setVisible(false);
 
@@ -385,6 +389,14 @@ void MainWindow::buildMenus()
         ->setShortcut(QKeySequence("Ctrl+G"));
     nm->addAction(QStringLiteral("Recentrer la trace"), this, [this]() { m_map->resetView(); })
         ->setShortcut(QKeySequence("Ctrl+R"));
+    // Même rôle que le bouton « ➤ Suivre position » de la barre d'outils,
+    // accessible même quand celle-ci est tronquée ; grisé hors LoRa Live
+    m_actFollowMenu = nm->addAction(QStringLiteral("Suivre la position LoRa Live"));
+    m_actFollowMenu->setCheckable(true);
+    m_actFollowMenu->setChecked(true);
+    m_actFollowMenu->setShortcut(QKeySequence("Ctrl+F"));
+    m_actFollowMenu->setToolTip(QStringLiteral("La carte suit la position reçue en direct (pendant LoRa Live)"));
+    m_actFollowMenu->setEnabled(false);
     nm->addSeparator();
     m_actFullscreen = nm->addAction(QStringLiteral("Plein écran (carte)"));
     m_actFullscreen->setCheckable(true);
@@ -1264,6 +1276,7 @@ void MainWindow::startLora()
 
     m_map->startLiveTrack();
     m_actFollow->setVisible(true);
+    m_actFollowMenu->setEnabled(true);
     m_loraChartTimer.start();
 
     m_loraLog->clear();
@@ -1297,6 +1310,7 @@ void MainWindow::stopLora(bool askLoad)
     }
     m_map->stopLiveTrack();
     m_actFollow->setVisible(false);
+    m_actFollowMenu->setEnabled(false);
     if (m_loraMonitor)
         m_loraMonitor->receptionStopped();
 

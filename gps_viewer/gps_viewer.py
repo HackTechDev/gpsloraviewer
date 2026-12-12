@@ -110,6 +110,10 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
         self._build_ui()
         self._apply_settings_to_map()
         self._build_menus()
+        # Entrée « Suivre la position LoRa Live » du menu Navigation (créée
+        # par _build_menus, après la carte) : synchronisée avec le bouton
+        self._act_follow_menu.toggled.connect(self._map.set_live_follow)
+        self._map.live_follow_changed.connect(self._act_follow_menu.setChecked)
         # Timer de mise à jour des graphiques pendant la réception live (3 s)
         self._lora_chart_timer = QTimer(self, interval=3000, singleShot=False)
         self._lora_chart_timer.timeout.connect(self._update_lora_charts)
@@ -992,6 +996,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
 
         self._map.start_live_track()
         self._act_follow.setVisible(True)
+        self._act_follow_menu.setEnabled(True)
         self._lora_chart_timer.start()
 
         # ── Panneau de log ─────────────────────────────────────────
@@ -1022,6 +1027,7 @@ class MainWindow(MenusMixin, AnnotationsMixin, PersistenceMixin, QMainWindow):
 
         self._map.stop_live_track()
         self._act_follow.setVisible(False)
+        self._act_follow_menu.setEnabled(False)
         if self._lora_monitor is not None:
             self._lora_monitor.reception_stopped()
 

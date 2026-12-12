@@ -127,7 +127,7 @@ private:
     QProgressBar *m_tileProgress;
     QToolBar *m_tb;
     QToolButton *m_btnTiles, *m_btnColor;
-    QAction *m_actMeas, *m_actPhoto, *m_actNote, *m_actLora, *m_actFollow;
+    QAction *m_actMeas, *m_actPhoto, *m_actNote, *m_actLora, *m_actFollow, *m_actFollowMenu;
     QAction *m_trackSelAction, *m_trackSelSep;
     QAction *m_actCursorInfo, *m_actFullscreen;
     QLabel *m_lblLoraStatus, *m_lblTb;
