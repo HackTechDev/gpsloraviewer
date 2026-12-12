@@ -16,3 +16,6 @@ gps_viewer_qt/build/
 
 # Notes de travail locales
 claude_task.md
+
+# Traces GPS personnelles
+/trace/
